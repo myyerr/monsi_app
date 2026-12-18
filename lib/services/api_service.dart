@@ -1,0 +1,208 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+import '../models/models.dart';
+
+class ApiException implements Exception {
+  final String message;
+  ApiException(this.message);
+
+  @override
+  String toString() => message;
+}
+
+class ApiService {
+  static const defaultServerUrl = 'http://10.5.6.104';
+  static const _kTokenKey = 'monsi_token';
+  static const _kServerUrlKey = 'monsi_server_url';
+  static const _kUserNameKey = 'monsi_user_name';
+  static const _kUserRoleKey = 'monsi_user_role';
+
+  String _serverUrl = defaultServerUrl;
+  String? _token;
+  String? _userName;
+  String? _userRole;
+
+  String get serverUrl => _serverUrl;
+  bool get isLoggedIn => _token != null && _token!.isNotEmpty;
+  String get userName => _userName ?? 'Dosen Pembimbing';
+  String get userRole => _userRole ?? 'dosen';
+
+  Future<void> init() async {
+    final prefs = await SharedPreferences.getInstance();
+    _serverUrl = prefs.getString(_kServerUrlKey) ?? defaultServerUrl;
+    _token = prefs.getString(_kTokenKey);
+    _userName = prefs.getString(_kUserNameKey);
+    _userRole = prefs.getString(_kUserRoleKey);
+  }
+
+  Future<void> setServerUrl(String url) async {
+    final cleaned = url.trim().replaceAll(RegExp(r'/+$'), '');
+    _serverUrl = cleaned.isEmpty ? defaultServerUrl : cleaned;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kServerUrlKey, _serverUrl);
+  }
+
+  Map<String, String> _headers() {
+    final h = <String, String>{
+      'Accept': 'application/json',
+      'Content-Type': 'application/json',
+    };
+    if (_token != null && _token!.isNotEmpty) {
+      h['Authorization'] = 'Bearer $_token';
+    }
+    return h;
+  }
+
+  Uri _uri(String path) => Uri.parse('$_serverUrl/api$path');
+
+  Future<Map<String, dynamic>> _decodeResponse(http.Response res) async {
+    Map<String, dynamic> body = {};
+    try {
+      final parsed = jsonDecode(res.body);
+      if (parsed is Map<String, dynamic>) {
+        body = parsed;
+      }
+    } catch (_) {
+      // Non-JSON body
+    }
+
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      return body;
+    }
+
+    final msg = body['message']?.toString() ?? 'Permintaan gagal (HTTP ${res.statusCode}).';
+    throw ApiException(msg);
+  }
+
+  Future<void> login({
+    required String serverUrl,
+    required String identifier,
+    required String password,
+  }) async {
+    await setServerUrl(serverUrl);
+    final res = await http
+        .post(
+          _uri('/auth/login'),
+          headers: _headers(),
+          body: jsonEncode({
+            'identifier': identifier.trim(),
+            'password': password,
+            'device_name': 'monsi-android-dosen',
+          }),
+        )
+        .timeout(Duration(seconds: 12));
+
+    final data = await _decodeResponse(res);
+    final user = (data['user'] as Map<String, dynamic>?) ?? {};
+    final role = (user['role'] ?? '').toString();
+
+    if (role != 'dosen') {
+      throw ApiException('Aplikasi ini khusus untuk akun Dosen Pembimbing (peran terdeteksi: $role).');
+    }
+
+    _token = data['token']?.toString();
+    _userName = user['name']?.toString();
+    _userRole = role;
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kTokenKey, _token ?? '');
+    await prefs.setString(_kUserNameKey, _userName ?? '');
+    await prefs.setString(_kUserRoleKey, _userRole ?? '');
+  }
+
+  Future<void> logout() async {
+    try {
+      if (_token != null) {
+        await http.post(_uri('/auth/logout'), headers: _headers()).timeout(Duration(seconds: 5));
+      }
+    } catch (_) {
+      // Ignore network errors on logout
+    }
+    _token = null;
+    _userName = null;
+    _userRole = null;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_kTokenKey);
+    await prefs.remove(_kUserNameKey);
+    await prefs.remove(_kUserRoleKey);
+  }
+
+  Future<DashboardSummary> fetchDashboard() async {
+    final res = await http.get(_uri('/dosen/dashboard'), headers: _headers()).timeout(Duration(seconds: 12));
+    final data = await _decodeResponse(res);
+    return DashboardSummary.fromJson(data);
+  }
+
+  Future<List<LiveSessionItem>> fetchLiveLab() async {
+    final res = await http.get(_uri('/dosen/live-lab'), headers: _headers()).timeout(Duration(seconds: 12));
+    final data = await _decodeResponse(res);
+    final list = (data['data'] as List<dynamic>?) ?? [];
+    return list.map((e) => LiveSessionItem.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  Future<List<StudentItem>> fetchStudents() async {
+    final res = await http.get(_uri('/dosen/students'), headers: _headers()).timeout(Duration(seconds: 12));
+    final data = await _decodeResponse(res);
+    final list = (data['data'] as List<dynamic>?) ?? [];
+    return list.map((e) => StudentItem.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  Future<({List<AttendanceHistoryItem> attendances, List<DnsSummaryItem> dns})> fetchStudentHistory(
+      int studentId) async {
+    final res = await http
+        .get(_uri('/dosen/students/$studentId/history'), headers: _headers())
+        .timeout(Duration(seconds: 12));
+    final data = await _decodeResponse(res);
+    final attRaw = (data['attendances'] as List<dynamic>?) ?? [];
+    final dnsRaw = (data['dns_summary'] as List<dynamic>?) ?? [];
+
+    return (
+      attendances: attRaw.map((e) => AttendanceHistoryItem.fromJson(e as Map<String, dynamic>)).toList(),
+      dns: dnsRaw.map((e) => DnsSummaryItem.fromJson(e as Map<String, dynamic>)).toList(),
+    );
+  }
+
+  Future<void> sendNote(int attendanceId, String note) async {
+    final res = await http
+        .post(
+          _uri('/dosen/attendances/$attendanceId/note'),
+          headers: _headers(),
+          body: jsonEncode({'note': note.trim()}),
+        )
+        .timeout(Duration(seconds: 12));
+    await _decodeResponse(res);
+  }
+
+  Future<List<LeaveItem>> fetchLeaves() async {
+    final res = await http.get(_uri('/dosen/leaves'), headers: _headers()).timeout(Duration(seconds: 12));
+    final data = await _decodeResponse(res);
+    final list = (data['data'] as List<dynamic>?) ?? [];
+    return list.map((e) => LeaveItem.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  Future<void> decideLeave(int leaveId, String decision) async {
+    final res = await http
+        .post(
+          _uri('/dosen/leaves/$leaveId/decide'),
+          headers: _headers(),
+          body: jsonEncode({'decision': decision}),
+        )
+        .timeout(Duration(seconds: 12));
+    await _decodeResponse(res);
+  }
+
+  Future<List<MilestoneItem>> fetchMilestones() async {
+    final res = await http.get(_uri('/dosen/milestones'), headers: _headers()).timeout(Duration(seconds: 12));
+    final data = await _decodeResponse(res);
+    final list = (data['data'] as List<dynamic>?) ?? [];
+    return list.map((e) => MilestoneItem.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  Future<List<NotificationItem>> fetchNotifications() async {
+    final res = await http.get(_uri('/dosen/notifications'), headers: _headers()).timeout(Duration(seconds: 12));
+    final data = await _decodeResponse(res);
+    final list = (data['data'] as List<dynamic>?) ?? [];
+    return list.map((e) => NotificationItem.fromJson(e as Map<String, dynamic>)).toList();
+  }
+}

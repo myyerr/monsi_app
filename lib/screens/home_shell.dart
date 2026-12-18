@@ -1,0 +1,511 @@
+import 'package:flutter/material.dart';
+import '../models/models.dart';
+import '../services/api_service.dart';
+import '../theme.dart';
+import 'student_detail_screen.dart';
+
+class HomeShell extends StatefulWidget {
+  final ApiService api;
+  final Future<void> Function() onLogout;
+
+  const HomeShell({
+    super.key,
+    required this.api,
+    required this.onLogout,
+  });
+
+  @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> {
+  int _tab = 0;
+  bool _loading = true;
+  String? _error;
+
+  DashboardSummary? _summary;
+  List<LiveSessionItem> _liveSessions = [];
+  List<StudentItem> _students = [];
+  List<LeaveItem> _leaves = [];
+  List<MilestoneItem> _milestones = [];
+  List<NotificationItem> _notifications = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAll();
+  }
+
+  Future<void> _loadAll() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+
+    try {
+      final results = await Future.wait([
+        widget.api.fetchDashboard(),
+        widget.api.fetchLiveLab(),
+        widget.api.fetchStudents(),
+        widget.api.fetchLeaves(),
+        widget.api.fetchMilestones(),
+        widget.api.fetchNotifications(),
+      ]);
+
+      if (!mounted) return;
+      setState(() {
+        _summary = results[0] as DashboardSummary;
+        _liveSessions = results[1] as List<LiveSessionItem>;
+        _students = results[2] as List<StudentItem>;
+        _leaves = results[3] as List<LeaveItem>;
+        _milestones = results[4] as List<MilestoneItem>;
+        _notifications = results[5] as List<NotificationItem>;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.toString());
+    } finally {
+      if (mounted) {
+        setState(() => _loading = false);
+      }
+    }
+  }
+
+  Future<void> _decideLeave(LeaveItem leave, String decision) async {
+    try {
+      await widget.api.decideLeave(leave.id, decision);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(decision == 'approved' ? 'Izin disetujui.' : 'Izin ditolak.'),
+        ),
+      );
+      await _loadAll();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+    }
+  }
+
+  void _openStudent(StudentItem student) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => StudentDetailScreen(api: widget.api, student: student),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final titles = ['Pantauan Lab', 'Mahasiswa Bimbingan', 'Izin & Pencapaian', 'Notifikasi'];
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(titles[_tab]),
+        bottom: PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Container(height: 1, color: MonsiColors.border),
+        ),
+        actions: [
+          IconButton(
+            icon: Icon(Icons.refresh),
+            tooltip: 'Muat ulang',
+            onPressed: _loadAll,
+          ),
+          IconButton(
+            icon: Icon(Icons.logout),
+            tooltip: 'Keluar',
+            onPressed: widget.onLogout,
+          ),
+        ],
+      ),
+      body: _loading && _summary == null
+          ? Center(child: CircularProgressIndicator(color: MonsiColors.teal))
+          : _error != null && _summary == null
+              ? _buildErrorView()
+              : RefreshIndicator(
+                  color: MonsiColors.teal,
+                  onRefresh: _loadAll,
+                  child: IndexedStack(
+                    index: _tab,
+                    children: [
+                      _buildLabTab(),
+                      _buildStudentsTab(),
+                      _buildLeavesAndFeedTab(),
+                      _buildNotificationsTab(),
+                    ],
+                  ),
+                ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _tab,
+        backgroundColor: MonsiColors.surface,
+        indicatorColor: MonsiColors.tealSoft,
+        onDestinationSelected: (i) => setState(() => _tab = i),
+        destinations: [
+          NavigationDestination(
+            icon: Icon(Icons.wifi_tethering_outlined),
+            selectedIcon: Icon(Icons.wifi_tethering, color: MonsiColors.teal),
+            label: 'Lab',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.people_outline),
+            selectedIcon: Icon(Icons.people, color: MonsiColors.teal),
+            label: 'Bimbingan',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.emoji_events_outlined),
+            selectedIcon: Icon(Icons.emoji_events, color: MonsiColors.teal),
+            label: 'Izin & Feed',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.notifications_none),
+            selectedIcon: Icon(Icons.notifications, color: MonsiColors.teal),
+            label: 'Notif',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildErrorView() {
+    return Center(
+      child: Padding(
+        padding: EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Gagal terhubung ke server',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: MonsiColors.ink),
+            ),
+            SizedBox(height: 6),
+            Text(
+              _error ?? 'Periksa koneksi jaringan kampus.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, color: MonsiColors.muted),
+            ),
+            SizedBox(height: 16),
+            FilledButton(onPressed: _loadAll, child: Text('Coba lagi')),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLabTab() {
+    final s = _summary;
+    return ListView(
+      padding: EdgeInsets.all(16),
+      children: [
+        Text(
+          widget.api.userName,
+          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: MonsiColors.ink),
+        ),
+        SizedBox(height: 2),
+        Text(
+          'Target kehadiran: ${formatMinutes(s?.minPresenceMinutes ?? 360)} per hari',
+          style: TextStyle(fontSize: 12, color: MonsiColors.muted),
+        ),
+        SizedBox(height: 14),
+        Row(
+          children: [
+            Expanded(
+              child: _metricBox('Online sekarang', '${s?.onlineNow ?? 0}', MonsiColors.teal),
+            ),
+            SizedBox(width: 10),
+            Expanded(
+              child: _metricBox('Total bimbingan', '${s?.totalStudents ?? 0}', MonsiColors.ink),
+            ),
+          ],
+        ),
+        SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: _metricBox('Tuntas hari ini', '${s?.hadirPenuh ?? 0}', MonsiColors.teal),
+            ),
+            SizedBox(width: 10),
+            Expanded(
+              child: _metricBox(
+                'Izin menunggu',
+                '${s?.pendingLeaves ?? 0}',
+                (s?.pendingLeaves ?? 0) > 0 ? MonsiColors.amber : MonsiColors.ink,
+              ),
+            ),
+          ],
+        ),
+        SizedBox(height: 20),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Sedang Aktif di Wi-Fi Lab',
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: MonsiColors.ink),
+            ),
+            StatusPill.teal('${_liveSessions.length} aktif'),
+          ],
+        ),
+        SizedBox(height: 10),
+        if (_liveSessions.isEmpty)
+          SheetBox(
+            child: Text(
+              'Belum ada mahasiswa bimbingan yang terhubung ke Wi-Fi lab saat ini.',
+              style: TextStyle(fontSize: 13, color: MonsiColors.muted),
+            ),
+          )
+        else
+          ..._liveSessions.map((sess) => Padding(
+                padding: EdgeInsets.only(bottom: 10),
+                child: SheetBox(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              sess.name,
+                              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                            ),
+                          ),
+                          StatusPill.teal('Fokus ${sess.focusScore}%'),
+                        ],
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        '${sess.nim}  |  IP ${sess.framedIp ?? '-'}  |  ${formatMinutes(sess.todayTotalMinutes)}',
+                        style: TextStyle(fontSize: 12, color: MonsiColors.muted),
+                      ),
+                      if (sess.dailyGoal != null && sess.dailyGoal!.isNotEmpty) ...[
+                        SizedBox(height: 8),
+                        Text(
+                          'Target: ${sess.dailyGoal}',
+                          style: TextStyle(fontSize: 12, color: MonsiColors.ink),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              )),
+      ],
+    );
+  }
+
+  Widget _buildStudentsTab() {
+    return ListView.separated(
+      padding: EdgeInsets.all(16),
+      itemCount: _students.length,
+      separatorBuilder: (_, __) => SizedBox(height: 10),
+      itemBuilder: (context, idx) {
+        final st = _students[idx];
+        final ratio = (st.todayMinutes / (st.targetMinutes > 0 ? st.targetMinutes : 360)).clamp(0.0, 1.0);
+        return InkWell(
+          onTap: () => _openStudent(st),
+          borderRadius: BorderRadius.circular(12),
+          child: SheetBox(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        st.name,
+                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: MonsiColors.ink),
+                      ),
+                    ),
+                    if (st.isOnline) StatusPill.teal('Online') else StatusPill.slate(st.status.replaceAll('_', ' ')),
+                  ],
+                ),
+                SizedBox(height: 3),
+                Text(
+                  '${st.nim}  |  ${st.stageLabel}  |  ${st.badgesCount} badge',
+                  style: TextStyle(fontSize: 12, color: MonsiColors.muted),
+                ),
+                SizedBox(height: 10),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(99),
+                  child: LinearProgressIndicator(
+                    value: ratio,
+                    minHeight: 6,
+                    backgroundColor: MonsiColors.slateSoft,
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      ratio >= 1.0 ? MonsiColors.teal : (ratio > 0 ? MonsiColors.amber : MonsiColors.crimson),
+                    ),
+                  ),
+                ),
+                SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Hari ini: ${formatMinutes(st.todayMinutes)} (Fokus ${st.focusScore}%)',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: MonsiColors.ink),
+                    ),
+                    Text(
+                      st.hasLogbook ? 'Logbook ada' : 'Belum isi log',
+                      style: TextStyle(fontSize: 11, color: MonsiColors.muted),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildLeavesAndFeedTab() {
+    final pendingLeaves = _leaves.where((l) => l.status == 'pending').toList();
+
+    return ListView(
+      padding: EdgeInsets.all(16),
+      children: [
+        Text(
+          'Pengajuan Izin Menunggu (${pendingLeaves.length})',
+          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: MonsiColors.ink),
+        ),
+        SizedBox(height: 10),
+        if (pendingLeaves.isEmpty)
+          SheetBox(
+            child: Text(
+              'Tidak ada pengajuan izin yang menunggu persetujuan.',
+              style: TextStyle(fontSize: 13, color: MonsiColors.muted),
+            ),
+          )
+        else
+          ...pendingLeaves.map((lv) => Padding(
+                padding: EdgeInsets.only(bottom: 10),
+                child: SheetBox(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(lv.studentName, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                          StatusPill.amber(lv.type.replaceAll('_', ' ')),
+                        ],
+                      ),
+                      SizedBox(height: 3),
+                      Text('${lv.nim}  |  Tanggal ${lv.date}', style: TextStyle(fontSize: 12, color: MonsiColors.muted)),
+                      SizedBox(height: 8),
+                      Text(lv.reason, style: TextStyle(fontSize: 13, color: MonsiColors.ink)),
+                      SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: FilledButton(
+                              onPressed: () => _decideLeave(lv, 'approved'),
+                              child: Text('Setujui'),
+                            ),
+                          ),
+                          SizedBox(width: 10),
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: () => _decideLeave(lv, 'rejected'),
+                              child: Text('Tolak'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              )),
+        SizedBox(height: 20),
+        Text(
+          'Feed Pencapaian Lab Terbaru',
+          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: MonsiColors.ink),
+        ),
+        SizedBox(height: 10),
+        if (_milestones.isEmpty)
+          SheetBox(
+            child: Text('Belum ada pencapaian tercatat.', style: TextStyle(fontSize: 13, color: MonsiColors.muted)),
+          )
+        else
+          ..._milestones.map((m) => Padding(
+                padding: EdgeInsets.only(bottom: 10),
+                child: SheetBox(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(m.title, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                          ),
+                          if (m.badge != null) StatusPill.teal(m.badge!),
+                        ],
+                      ),
+                      SizedBox(height: 6),
+                      Text(m.message, style: TextStyle(fontSize: 12, color: MonsiColors.muted)),
+                    ],
+                  ),
+                ),
+              )),
+      ],
+    );
+  }
+
+  Widget _buildNotificationsTab() {
+    return ListView(
+      padding: EdgeInsets.all(16),
+      children: [
+        SheetBox(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Server Terhubung', style: TextStyle(fontSize: 12, color: MonsiColors.muted)),
+                  SizedBox(height: 2),
+                  Text(widget.api.serverUrl, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                ],
+              ),
+              TextButton(onPressed: widget.onLogout, child: Text('Keluar')),
+            ],
+          ),
+        ),
+        SizedBox(height: 14),
+        if (_notifications.isEmpty)
+          SheetBox(
+            child: Text('Belum ada notifikasi.', style: TextStyle(fontSize: 13, color: MonsiColors.muted)),
+          )
+        else
+          ..._notifications.map((n) => Padding(
+                padding: EdgeInsets.only(bottom: 10),
+                child: SheetBox(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(n.title, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: MonsiColors.ink)),
+                      SizedBox(height: 4),
+                      Text(n.body, style: TextStyle(fontSize: 12, color: MonsiColors.muted)),
+                    ],
+                  ),
+                ),
+              )),
+      ],
+    );
+  }
+
+  Widget _metricBox(String label, String value, Color valueColor) {
+    return SheetBox(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: TextStyle(fontSize: 12, color: MonsiColors.muted)),
+          SizedBox(height: 6),
+          Text(
+            value,
+            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: valueColor),
+          ),
+        ],
+      ),
+    );
+  }
+}
