@@ -26,6 +26,7 @@ class _HomeShellState extends State<HomeShell> {
   DashboardSummary? _summary;
   List<LiveSessionItem> _liveSessions = [];
   List<StudentItem> _students = [];
+  List<PendingStudentItem> _pendingStudents = [];
   List<LeaveItem> _leaves = [];
   List<MilestoneItem> _milestones = [];
   List<NotificationItem> _notifications = [];
@@ -47,6 +48,7 @@ class _HomeShellState extends State<HomeShell> {
         widget.api.fetchDashboard(),
         widget.api.fetchLiveLab(),
         widget.api.fetchStudents(),
+        widget.api.fetchPendingStudents(),
         widget.api.fetchLeaves(),
         widget.api.fetchMilestones(),
         widget.api.fetchNotifications(),
@@ -57,9 +59,10 @@ class _HomeShellState extends State<HomeShell> {
         _summary = results[0] as DashboardSummary;
         _liveSessions = results[1] as List<LiveSessionItem>;
         _students = results[2] as List<StudentItem>;
-        _leaves = results[3] as List<LeaveItem>;
-        _milestones = results[4] as List<MilestoneItem>;
-        _notifications = results[5] as List<NotificationItem>;
+        _pendingStudents = results[3] as List<PendingStudentItem>;
+        _leaves = results[4] as List<LeaveItem>;
+        _milestones = results[5] as List<MilestoneItem>;
+        _notifications = results[6] as List<NotificationItem>;
       });
     } catch (e) {
       if (!mounted) return;
@@ -68,6 +71,18 @@ class _HomeShellState extends State<HomeShell> {
       if (mounted) {
         setState(() => _loading = false);
       }
+    }
+  }
+
+  Future<void> _decideStudent(PendingStudentItem st, String decision) async {
+    try {
+      final msg = await widget.api.decideStudent(st.id, decision);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      await _loadAll();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
     }
   }
 
@@ -227,9 +242,9 @@ class _HomeShellState extends State<HomeShell> {
             SizedBox(width: 10),
             Expanded(
               child: _metricBox(
-                'Izin menunggu',
-                '${s?.pendingLeaves ?? 0}',
-                (s?.pendingLeaves ?? 0) > 0 ? MonsiColors.amber : MonsiColors.ink,
+                'Menunggu setuju',
+                '${(s?.pendingLeaves ?? 0) + (s?.pendingStudents ?? 0)}',
+                ((s?.pendingLeaves ?? 0) + (s?.pendingStudents ?? 0)) > 0 ? MonsiColors.amber : MonsiColors.ink,
               ),
             ),
           ],
@@ -363,6 +378,63 @@ class _HomeShellState extends State<HomeShell> {
     return ListView(
       padding: EdgeInsets.all(16),
       children: [
+        Text(
+          'Pendaftaran Bimbingan Baru (${_pendingStudents.length})',
+          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: MonsiColors.ink),
+        ),
+        SizedBox(height: 10),
+        if (_pendingStudents.isEmpty)
+          SheetBox(
+            child: Text(
+              'Tidak ada pendaftaran mahasiswa baru yang menunggu.',
+              style: TextStyle(fontSize: 13, color: MonsiColors.muted),
+            ),
+          )
+        else
+          ..._pendingStudents.map((st) => Padding(
+                padding: EdgeInsets.only(bottom: 10),
+                child: SheetBox(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text(st.name, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                          ),
+                          StatusPill.amber('Baru'),
+                        ],
+                      ),
+                      SizedBox(height: 3),
+                      Text('${st.nim}  |  ${st.prodi} (${st.angkatan})', style: TextStyle(fontSize: 12, color: MonsiColors.muted)),
+                      if (st.thesisTitle != null && st.thesisTitle!.isNotEmpty) ...[
+                        SizedBox(height: 6),
+                        Text(st.thesisTitle!, style: TextStyle(fontSize: 12, color: MonsiColors.ink)),
+                      ],
+                      SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: FilledButton(
+                              onPressed: () => _decideStudent(st, 'approved'),
+                              child: Text('Setujui Wi-Fi'),
+                            ),
+                          ),
+                          SizedBox(width: 10),
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: () => _decideStudent(st, 'rejected'),
+                              child: Text('Tolak'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              )),
+        SizedBox(height: 20),
         Text(
           'Pengajuan Izin Menunggu (${pendingLeaves.length})',
           style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: MonsiColors.ink),

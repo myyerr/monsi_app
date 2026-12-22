@@ -148,6 +148,25 @@ class ApiService {
     return list.map((e) => StudentItem.fromJson(e as Map<String, dynamic>)).toList();
   }
 
+  Future<List<PendingStudentItem>> fetchPendingStudents() async {
+    final res = await http.get(_uri('/dosen/pending-students'), headers: _headers()).timeout(Duration(seconds: 12));
+    final data = await _decodeResponse(res);
+    final list = (data['data'] as List<dynamic>?) ?? [];
+    return list.map((e) => PendingStudentItem.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  Future<String> decideStudent(int studentId, String decision) async {
+    final res = await http
+        .post(
+          _uri('/dosen/students/$studentId/decide'),
+          headers: _headers(),
+          body: jsonEncode({'decision': decision}),
+        )
+        .timeout(Duration(seconds: 12));
+    final data = await _decodeResponse(res);
+    return data['message']?.toString() ?? 'Status pendaftaran diperbarui.';
+  }
+
   Future<({List<AttendanceHistoryItem> attendances, List<DnsSummaryItem> dns})> fetchStudentHistory(
       int studentId) async {
     final res = await http

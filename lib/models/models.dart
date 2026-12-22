@@ -6,6 +6,7 @@ class DashboardSummary {
   final int hadirPenuh;
   final int kurangJam;
   final int pendingLeaves;
+  final int pendingStudents;
 
   DashboardSummary({
     required this.minPresenceMinutes,
@@ -15,6 +16,7 @@ class DashboardSummary {
     required this.hadirPenuh,
     required this.kurangJam,
     required this.pendingLeaves,
+    required this.pendingStudents,
   });
 
   factory DashboardSummary.fromJson(Map<String, dynamic> json) {
@@ -28,6 +30,7 @@ class DashboardSummary {
       hadirPenuh: (sum['hadir_penuh'] as num?)?.toInt() ?? 0,
       kurangJam: (sum['kurang_jam'] as num?)?.toInt() ?? 0,
       pendingLeaves: (sum['pending_leaves'] as num?)?.toInt() ?? 0,
+      pendingStudents: (sum['pending_students'] as num?)?.toInt() ?? 0,
     );
   }
 }
@@ -194,6 +197,38 @@ class DnsSummaryItem {
       domain: (json['domain'] ?? '').toString(),
       category: (json['category'] ?? 'neutral').toString(),
       hitCount: (json['hit_count'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+class PendingStudentItem {
+  final int id;
+  final String nim;
+  final String name;
+  final String email;
+  final String prodi;
+  final int angkatan;
+  final String? thesisTitle;
+
+  PendingStudentItem({
+    required this.id,
+    required this.nim,
+    required this.name,
+    required this.email,
+    required this.prodi,
+    required this.angkatan,
+    this.thesisTitle,
+  });
+
+  factory PendingStudentItem.fromJson(Map<String, dynamic> json) {
+    return PendingStudentItem(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      nim: (json['nim'] ?? '').toString(),
+      name: (json['name'] ?? '').toString(),
+      email: (json['email'] ?? '').toString(),
+      prodi: (json['prodi'] ?? '').toString(),
+      angkatan: (json['angkatan'] as num?)?.toInt() ?? 2022,
+      thesisTitle: json['thesis_title']?.toString(),
     );
   }
 }
