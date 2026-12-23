@@ -22,6 +22,7 @@ class _HomeShellState extends State<HomeShell> {
   int _tab = 0;
   bool _loading = true;
   String? _error;
+  String? _calendarMonth;
 
   DashboardSummary? _summary;
   List<LiveSessionItem> _liveSessions = [];
@@ -45,7 +46,7 @@ class _HomeShellState extends State<HomeShell> {
 
     try {
       final results = await Future.wait([
-        widget.api.fetchDashboard(),
+        widget.api.fetchDashboard(month: _calendarMonth),
         widget.api.fetchLiveLab(),
         widget.api.fetchStudents(),
         widget.api.fetchPendingStudents(),
@@ -207,6 +208,114 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
+  Future<void> _changeCalendarMonth(String month) async {
+    setState(() => _calendarMonth = month);
+    try {
+      final sum = await widget.api.fetchDashboard(month: month);
+      if (mounted) setState(() => _summary = sum);
+    } catch (_) {}
+  }
+
+  Widget _buildLabCalendarCard(LabCalendarData cal) {
+    const days = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+    return SheetBox(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Kalender Kehadiran — ${cal.monthLabel}',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: MonsiColors.ink),
+                    ),
+                    Text(
+                      'Total ${cal.totalStudentDays} kunjungan bulan ini',
+                      style: TextStyle(fontSize: 11, color: MonsiColors.muted),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                icon: Icon(Icons.chevron_left, size: 20),
+                visualDensity: VisualDensity.compact,
+                onPressed: () => _changeCalendarMonth(cal.prevMonth),
+              ),
+              IconButton(
+                icon: Icon(Icons.chevron_right, size: 20),
+                visualDensity: VisualDensity.compact,
+                onPressed: () => _changeCalendarMonth(cal.nextMonth),
+              ),
+            ],
+          ),
+          SizedBox(height: 8),
+          Row(
+            children: days
+                .map((d) => Expanded(
+                      child: Center(
+                        child: Text(d, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: MonsiColors.muted)),
+                      ),
+                    ))
+                .toList(),
+          ),
+          SizedBox(height: 6),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: NeverScrollableScrollPhysics(),
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 7,
+              mainAxisSpacing: 4,
+              crossAxisSpacing: 4,
+              childAspectRatio: 1.05,
+            ),
+            itemCount: cal.cells.length,
+            itemBuilder: (_, idx) {
+              final cell = cal.cells[idx];
+              if (cell == null) return SizedBox.shrink();
+              Color bg;
+              Color fg;
+              if (cell.level >= 3) {
+                bg = MonsiColors.teal;
+                fg = Colors.white;
+              } else if (cell.level == 2) {
+                bg = Color(0xFF14B8A6);
+                fg = Colors.white;
+              } else if (cell.level == 1) {
+                bg = Color(0xFF99F6E4);
+                fg = MonsiColors.ink;
+              } else {
+                bg = cell.isWeekend ? MonsiColors.bg : Colors.white;
+                fg = MonsiColors.muted;
+              }
+              return Container(
+                decoration: BoxDecoration(
+                  color: bg,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(
+                    color: cell.isToday ? MonsiColors.amber : MonsiColors.border,
+                    width: cell.isToday ? 1.8 : 1,
+                  ),
+                ),
+                padding: EdgeInsets.all(3),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('${cell.day}', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: fg)),
+                    if (cell.count > 0)
+                      Text('${cell.count}', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: fg)),
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildLabTab() {
     final s = _summary;
     return ListView(
@@ -249,7 +358,11 @@ class _HomeShellState extends State<HomeShell> {
             ),
           ],
         ),
-        SizedBox(height: 20),
+        SizedBox(height: 16),
+        if (s?.calendar != null) ...[
+          _buildLabCalendarCard(s!.calendar!),
+          SizedBox(height: 18),
+        ],
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [

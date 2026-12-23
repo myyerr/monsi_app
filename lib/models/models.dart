@@ -7,6 +7,7 @@ class DashboardSummary {
   final int kurangJam;
   final int pendingLeaves;
   final int pendingStudents;
+  final LabCalendarData? calendar;
 
   DashboardSummary({
     required this.minPresenceMinutes,
@@ -17,11 +18,13 @@ class DashboardSummary {
     required this.kurangJam,
     required this.pendingLeaves,
     required this.pendingStudents,
+    this.calendar,
   });
 
   factory DashboardSummary.fromJson(Map<String, dynamic> json) {
     final rule = (json['rule'] as Map<String, dynamic>?) ?? {};
     final sum = (json['summary'] as Map<String, dynamic>?) ?? {};
+    final calRaw = json['calendar'];
     return DashboardSummary(
       minPresenceMinutes: (rule['min_presence_minutes'] as num?)?.toInt() ?? 360,
       minActiveMinutes: (rule['min_active_minutes'] as num?)?.toInt() ?? 180,
@@ -31,6 +34,112 @@ class DashboardSummary {
       kurangJam: (sum['kurang_jam'] as num?)?.toInt() ?? 0,
       pendingLeaves: (sum['pending_leaves'] as num?)?.toInt() ?? 0,
       pendingStudents: (sum['pending_students'] as num?)?.toInt() ?? 0,
+      calendar: calRaw is Map<String, dynamic> ? LabCalendarData.fromJson(calRaw) : null,
+    );
+  }
+}
+
+class LabCalendarCell {
+  final int day;
+  final int count;
+  final int level;
+  final bool isToday;
+  final bool isWeekend;
+
+  LabCalendarCell({
+    required this.day,
+    required this.count,
+    required this.level,
+    required this.isToday,
+    required this.isWeekend,
+  });
+
+  factory LabCalendarCell.fromJson(Map<String, dynamic> json) {
+    return LabCalendarCell(
+      day: (json['day'] as num?)?.toInt() ?? 0,
+      count: (json['count'] as num?)?.toInt() ?? 0,
+      level: (json['level'] as num?)?.toInt() ?? 0,
+      isToday: json['is_today'] == true,
+      isWeekend: json['is_weekend'] == true,
+    );
+  }
+}
+
+class LabCalendarData {
+  final String month;
+  final String monthLabel;
+  final String prevMonth;
+  final String nextMonth;
+  final int totalStudentDays;
+  final List<LabCalendarCell?> cells;
+
+  LabCalendarData({
+    required this.month,
+    required this.monthLabel,
+    required this.prevMonth,
+    required this.nextMonth,
+    required this.totalStudentDays,
+    required this.cells,
+  });
+
+  factory LabCalendarData.fromJson(Map<String, dynamic> json) {
+    final rawCells = (json['cells'] as List<dynamic>?) ?? [];
+    return LabCalendarData(
+      month: (json['month'] ?? '').toString(),
+      monthLabel: (json['month_label'] ?? '').toString(),
+      prevMonth: (json['prev_month'] ?? '').toString(),
+      nextMonth: (json['next_month'] ?? '').toString(),
+      totalStudentDays: (json['total_student_days'] as num?)?.toInt() ?? 0,
+      cells: rawCells
+          .map((e) => e is Map<String, dynamic> ? LabCalendarCell.fromJson(e) : null)
+          .toList(),
+    );
+  }
+}
+
+class LineChartPoint {
+  final String label;
+  final String date;
+  final double hours;
+
+  LineChartPoint({
+    required this.label,
+    required this.date,
+    required this.hours,
+  });
+
+  factory LineChartPoint.fromJson(Map<String, dynamic> json) {
+    return LineChartPoint(
+      label: (json['label'] ?? '').toString(),
+      date: (json['date'] ?? '').toString(),
+      hours: (json['hours'] as num?)?.toDouble() ?? 0.0,
+    );
+  }
+}
+
+class LineChartDataModel {
+  final String range;
+  final String rangeLabel;
+  final double maxHours;
+  final double totalHours;
+  final List<LineChartPoint> points;
+
+  LineChartDataModel({
+    required this.range,
+    required this.rangeLabel,
+    required this.maxHours,
+    required this.totalHours,
+    required this.points,
+  });
+
+  factory LineChartDataModel.fromJson(Map<String, dynamic> json) {
+    final raw = (json['points'] as List<dynamic>?) ?? [];
+    return LineChartDataModel(
+      range: (json['range'] ?? 'month').toString(),
+      rangeLabel: (json['range_label'] ?? 'Bulan ini').toString(),
+      maxHours: (json['max_hours'] as num?)?.toDouble() ?? 1.0,
+      totalHours: (json['total_hours'] as num?)?.toDouble() ?? 0.0,
+      points: raw.map((e) => LineChartPoint.fromJson(e as Map<String, dynamic>)).toList(),
     );
   }
 }

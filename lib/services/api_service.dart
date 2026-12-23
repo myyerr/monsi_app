@@ -128,8 +128,9 @@ class ApiService {
     await prefs.remove(_kUserRoleKey);
   }
 
-  Future<DashboardSummary> fetchDashboard() async {
-    final res = await http.get(_uri('/dosen/dashboard'), headers: _headers()).timeout(Duration(seconds: 12));
+  Future<DashboardSummary> fetchDashboard({String? month}) async {
+    final q = (month != null && month.isNotEmpty) ? '?month=$month' : '';
+    final res = await http.get(_uri('/dosen/dashboard$q'), headers: _headers()).timeout(Duration(seconds: 12));
     final data = await _decodeResponse(res);
     return DashboardSummary.fromJson(data);
   }
@@ -167,18 +168,20 @@ class ApiService {
     return data['message']?.toString() ?? 'Status pendaftaran diperbarui.';
   }
 
-  Future<({List<AttendanceHistoryItem> attendances, List<DnsSummaryItem> dns})> fetchStudentHistory(
-      int studentId) async {
+  Future<({List<AttendanceHistoryItem> attendances, List<DnsSummaryItem> dns, LineChartDataModel? lineChart})>
+      fetchStudentHistory(int studentId, {String range = 'month'}) async {
     final res = await http
-        .get(_uri('/dosen/students/$studentId/history'), headers: _headers())
+        .get(_uri('/dosen/students/$studentId/history?range=$range'), headers: _headers())
         .timeout(Duration(seconds: 12));
     final data = await _decodeResponse(res);
     final attRaw = (data['attendances'] as List<dynamic>?) ?? [];
     final dnsRaw = (data['dns_summary'] as List<dynamic>?) ?? [];
+    final chartRaw = data['line_chart'];
 
     return (
       attendances: attRaw.map((e) => AttendanceHistoryItem.fromJson(e as Map<String, dynamic>)).toList(),
       dns: dnsRaw.map((e) => DnsSummaryItem.fromJson(e as Map<String, dynamic>)).toList(),
+      lineChart: chartRaw is Map<String, dynamic> ? LineChartDataModel.fromJson(chartRaw) : null,
     );
   }
 

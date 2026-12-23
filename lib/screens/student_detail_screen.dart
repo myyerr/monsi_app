@@ -20,8 +20,10 @@ class StudentDetailScreen extends StatefulWidget {
 class _StudentDetailScreenState extends State<StudentDetailScreen> {
   bool _loading = true;
   String? _error;
+  String _range = 'month';
   List<AttendanceHistoryItem> _attendances = [];
   List<DnsSummaryItem> _dns = [];
+  LineChartDataModel? _lineChart;
 
   @override
   void initState() {
@@ -36,11 +38,12 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
     });
 
     try {
-      final res = await widget.api.fetchStudentHistory(widget.student.id);
+      final res = await widget.api.fetchStudentHistory(widget.student.id, range: _range);
       if (!mounted) return;
       setState(() {
         _attendances = res.attendances;
         _dns = res.dns;
+        _lineChart = res.lineChart;
       });
     } catch (e) {
       if (!mounted) return;
@@ -50,6 +53,12 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
         setState(() => _loading = false);
       }
     }
+  }
+
+  Future<void> _changeRange(String range) async {
+    if (_range == range) return;
+    setState(() => _range = range);
+    await _load();
   }
 
   Future<void> _showAddNoteDialog(AttendanceHistoryItem item) async {
@@ -90,6 +99,66 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
     }
   }
 
+  Widget _buildLineChartCard(LineChartDataModel chart) {
+    const ranges = [
+      ('week', 'Minggu'),
+      ('month', 'Bulan'),
+      ('30d', '30 Hari'),
+      ('90d', '3 Bulan'),
+    ];
+    return SheetBox(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Grafik Kehadiran (${chart.rangeLabel})',
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: MonsiColors.ink),
+          ),
+          SizedBox(height: 2),
+          Text(
+            'Total ${chart.totalHours} jam • Puncak ${chart.maxHours} jam',
+            style: TextStyle(fontSize: 11, color: MonsiColors.muted),
+          ),
+          SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            children: ranges.map((r) {
+              final active = _range == r.$1;
+              return ChoiceChip(
+                label: Text(r.$2, style: TextStyle(fontSize: 11, color: active ? Colors.white : MonsiColors.ink)),
+                selected: active,
+                selectedColor: MonsiColors.teal,
+                backgroundColor: MonsiColors.bg,
+                visualDensity: VisualDensity.compact,
+                onSelected: (_) => _changeRange(r.$1),
+              );
+            }).toList(),
+          ),
+          SizedBox(height: 12),
+          SizedBox(
+            height: 140,
+            width: double.infinity,
+            child: CustomPaint(
+              painter: _HoursLinePainter(chart: chart),
+            ),
+          ),
+          if (chart.points.isNotEmpty) ...[
+            SizedBox(height: 4),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(chart.points.first.label, style: TextStyle(fontSize: 10, color: MonsiColors.muted)),
+                if (chart.points.length > 2)
+                  Text(chart.points[chart.points.length ~/ 2].label, style: TextStyle(fontSize: 10, color: MonsiColors.muted)),
+                Text(chart.points.last.label, style: TextStyle(fontSize: 10, color: MonsiColors.muted)),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final st = widget.student;
@@ -101,9 +170,9 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
           child: Container(height: 1, color: MonsiColors.border),
         ),
       ),
-      body: _loading
+      body: _loading && _attendances.isEmpty
           ? Center(child: CircularProgressIndicator(color: MonsiColors.teal))
-          : _error != null
+          : _error != null && _attendances.isEmpty
               ? Center(child: Text(_error!))
               : RefreshIndicator(
                   color: MonsiColors.teal,
@@ -134,6 +203,10 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                           ],
                         ),
                       ),
+                      if (_lineChart != null) ...[
+                        SizedBox(height: 14),
+                        _buildLineChartCard(_lineChart!),
+                      ],
                       SizedBox(height: 18),
                       Text(
                         'Aktivitas Domain (7 Hari Terakhir)',
@@ -240,4 +313,64 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                 ),
     );
   }
+}
+
+class _HoursLinePainter extends CustomPainter {
+  final LineChartDataModel chart;
+  _HoursLinePainter({required this.chart});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final pts = chart.points;
+    if (pts.isEmpty) return;
+
+    final gridPaint = Paint()
+      ..color = MonsiColors.border
+      ..strokeWidth = 1;
+    for (var i = 0; i <= 3; i++) {
+      final y = size.height * (i / 3);
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
+    }
+
+    final maxH = chart.maxHours > 0 ? chart.maxHours : 1.0;
+    final offsets = <Offset>[];
+    for (var i = 0; i < pts.length; i++) {
+      final x = pts.length > 1 ? (i / (pts.length - 1)) * size.width : size.width / 2;
+      final y = size.height - ((pts[i].hours / maxH) * (size.height - 12)) - 6;
+      offsets.add(Offset(x, y));
+    }
+
+    final areaPath = Path()..moveTo(offsets.first.dx, size.height);
+    for (final o in offsets) {
+      areaPath.lineTo(o.dx, o.dy);
+    }
+    areaPath.lineTo(offsets.last.dx, size.height);
+    areaPath.close();
+    canvas.drawPath(
+      areaPath,
+      Paint()..color = MonsiColors.teal.withValues(alpha: 0.14),
+    );
+
+    final linePath = Path()..moveTo(offsets.first.dx, offsets.first.dy);
+    for (var i = 1; i < offsets.length; i++) {
+      linePath.lineTo(offsets[i].dx, offsets[i].dy);
+    }
+    canvas.drawPath(
+      linePath,
+      Paint()
+        ..color = MonsiColors.teal
+        ..strokeWidth = 2.4
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+
+    final dotPaint = Paint()..color = MonsiColors.teal;
+    for (final o in offsets) {
+      canvas.drawCircle(o, 3, dotPaint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _HoursLinePainter oldDelegate) => oldDelegate.chart != chart;
 }
