@@ -216,6 +216,63 @@ class _HomeShellState extends State<HomeShell> {
     } catch (_) {}
   }
 
+  void _showDaySummary(LabCalendarCell cell) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(cell.dateLabel, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: cell.attendees.isEmpty
+              ? Text('Belum ada mahasiswa hadir tercatat pada tanggal ini.', style: TextStyle(fontSize: 13, color: MonsiColors.muted))
+              : ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: cell.attendees.length,
+                  separatorBuilder: (_, __) => SizedBox(height: 8),
+                  itemBuilder: (_, i) {
+                    final a = cell.attendees[i];
+                    final clock = (a.timeIn != null && a.timeOut != null) ? '${a.timeIn}–${a.timeOut}' : (a.timeIn ?? '');
+                    return Container(
+                      padding: EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: MonsiColors.canvas,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: MonsiColors.border),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(a.name, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: MonsiColors.ink)),
+                                Text(
+                                  '${a.nim}${clock.isNotEmpty ? ' • $clock' : ''}',
+                                  style: TextStyle(fontSize: 11, color: MonsiColors.muted),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(a.duration, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: MonsiColors.ink)),
+                              Text('Fokus ${a.focus}%', style: TextStyle(fontSize: 10, color: MonsiColors.teal)),
+                            ],
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Tutup')),
+        ],
+      ),
+    );
+  }
+
   Widget _buildLabCalendarCard(LabCalendarData cal) {
     const days = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
     return SheetBox(
@@ -287,26 +344,30 @@ class _HomeShellState extends State<HomeShell> {
                 bg = Color(0xFF99F6E4);
                 fg = MonsiColors.ink;
               } else {
-                bg = cell.isWeekend ? MonsiColors.bg : Colors.white;
+                bg = cell.isWeekend ? MonsiColors.canvas : Colors.white;
                 fg = MonsiColors.muted;
               }
-              return Container(
-                decoration: BoxDecoration(
-                  color: bg,
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(
-                    color: cell.isToday ? MonsiColors.amber : MonsiColors.border,
-                    width: cell.isToday ? 1.8 : 1,
+              return InkWell(
+                onTap: () => _showDaySummary(cell),
+                borderRadius: BorderRadius.circular(6),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: bg,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(
+                      color: cell.isToday ? MonsiColors.amber : MonsiColors.border,
+                      width: cell.isToday ? 1.8 : 1,
+                    ),
                   ),
-                ),
-                padding: EdgeInsets.all(3),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('${cell.day}', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: fg)),
-                    if (cell.count > 0)
-                      Text('${cell.count}', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: fg)),
-                  ],
+                  padding: EdgeInsets.all(3),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('${cell.day}', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: fg)),
+                      if (cell.count > 0)
+                        Text('${cell.count}', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: fg)),
+                    ],
+                  ),
                 ),
               );
             },

@@ -128,7 +128,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                 label: Text(r.$2, style: TextStyle(fontSize: 11, color: active ? Colors.white : MonsiColors.ink)),
                 selected: active,
                 selectedColor: MonsiColors.teal,
-                backgroundColor: MonsiColors.bg,
+                backgroundColor: MonsiColors.canvas,
                 visualDensity: VisualDensity.compact,
                 onSelected: (_) => _changeRange(r.$1),
               );

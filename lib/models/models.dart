@@ -39,28 +39,66 @@ class DashboardSummary {
   }
 }
 
+class LabCalendarAttendee {
+  final String name;
+  final String nim;
+  final String duration;
+  final String? timeIn;
+  final String? timeOut;
+  final int focus;
+
+  LabCalendarAttendee({
+    required this.name,
+    required this.nim,
+    required this.duration,
+    this.timeIn,
+    this.timeOut,
+    required this.focus,
+  });
+
+  factory LabCalendarAttendee.fromJson(Map<String, dynamic> json) {
+    return LabCalendarAttendee(
+      name: (json['name'] ?? '-').toString(),
+      nim: (json['nim'] ?? '-').toString(),
+      duration: (json['duration'] ?? '0m').toString(),
+      timeIn: json['in']?.toString(),
+      timeOut: json['out']?.toString(),
+      focus: (json['focus'] as num?)?.toInt() ?? 100,
+    );
+  }
+}
+
 class LabCalendarCell {
+  final String dateLabel;
   final int day;
   final int count;
   final int level;
   final bool isToday;
   final bool isWeekend;
+  final List<LabCalendarAttendee> attendees;
 
   LabCalendarCell({
+    required this.dateLabel,
     required this.day,
     required this.count,
     required this.level,
     required this.isToday,
     required this.isWeekend,
+    required this.attendees,
   });
 
   factory LabCalendarCell.fromJson(Map<String, dynamic> json) {
+    final rawAtt = (json['attendees'] as List<dynamic>?) ?? [];
     return LabCalendarCell(
+      dateLabel: (json['date_label'] ?? json['date'] ?? '').toString(),
       day: (json['day'] as num?)?.toInt() ?? 0,
       count: (json['count'] as num?)?.toInt() ?? 0,
       level: (json['level'] as num?)?.toInt() ?? 0,
       isToday: json['is_today'] == true,
       isWeekend: json['is_weekend'] == true,
+      attendees: rawAtt
+          .map((e) => LabCalendarAttendee.fromJson(e as Map<String, dynamic>))
+          .toList(),
     );
   }
 }
