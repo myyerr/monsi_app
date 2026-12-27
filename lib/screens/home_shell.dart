@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
 import '../theme.dart';
+import 'profile_screen.dart';
 import 'student_detail_screen.dart';
 
 class HomeShell extends StatefulWidget {
@@ -111,6 +112,20 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
+  void _openProfile() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ProfileScreen(api: widget.api, onLogout: widget.onLogout),
+      ),
+    );
+  }
+
+  String _initials(String name) {
+    final parts = name.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).take(2).toList();
+    if (parts.isEmpty) return 'D';
+    return parts.map((e) => e[0].toUpperCase()).join();
+  }
+
   @override
   Widget build(BuildContext context) {
     final titles = ['Pantauan Lab', 'Mahasiswa Bimbingan', 'Izin & Pencapaian', 'Notifikasi'];
@@ -128,10 +143,20 @@ class _HomeShellState extends State<HomeShell> {
             tooltip: 'Muat ulang',
             onPressed: _loadAll,
           ),
-          IconButton(
-            icon: Icon(Icons.logout),
-            tooltip: 'Keluar',
-            onPressed: widget.onLogout,
+          Padding(
+            padding: EdgeInsets.only(right: 10),
+            child: InkWell(
+              onTap: _openProfile,
+              borderRadius: BorderRadius.circular(999),
+              child: CircleAvatar(
+                radius: 16,
+                backgroundColor: MonsiColors.teal,
+                child: Text(
+                  _initials(widget.api.userName),
+                  style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
           ),
         ],
       ),
@@ -700,23 +725,6 @@ class _HomeShellState extends State<HomeShell> {
     return ListView(
       padding: EdgeInsets.all(16),
       children: [
-        SheetBox(
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Server Terhubung', style: TextStyle(fontSize: 12, color: MonsiColors.muted)),
-                  SizedBox(height: 2),
-                  Text(widget.api.serverUrl, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-                ],
-              ),
-              TextButton(onPressed: widget.onLogout, child: Text('Keluar')),
-            ],
-          ),
-        ),
-        SizedBox(height: 14),
         if (_notifications.isEmpty)
           SheetBox(
             child: Text('Belum ada notifikasi.', style: TextStyle(fontSize: 13, color: MonsiColors.muted)),

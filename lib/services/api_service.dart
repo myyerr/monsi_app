@@ -227,4 +227,30 @@ class ApiService {
     final list = (data['data'] as List<dynamic>?) ?? [];
     return list.map((e) => NotificationItem.fromJson(e as Map<String, dynamic>)).toList();
   }
+
+  Future<DosenProfile> fetchProfile() async {
+    final res = await http.get(_uri('/auth/me'), headers: _headers()).timeout(Duration(seconds: 12));
+    final data = await _decodeResponse(res);
+    return DosenProfile.fromJson(data);
+  }
+
+  Future<String> changePassword({
+    required String currentPassword,
+    required String newPassword,
+    required String confirmPassword,
+  }) async {
+    final res = await http
+        .post(
+          _uri('/auth/password'),
+          headers: _headers(),
+          body: jsonEncode({
+            'current_password': currentPassword,
+            'password': newPassword,
+            'password_confirmation': confirmPassword,
+          }),
+        )
+        .timeout(Duration(seconds: 12));
+    final data = await _decodeResponse(res);
+    return data['message']?.toString() ?? 'Password berhasil diperbarui.';
+  }
 }

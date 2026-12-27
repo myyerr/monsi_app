@@ -469,3 +469,32 @@ class NotificationItem {
     );
   }
 }
+
+class DosenProfile {
+  final String name;
+  final String email;
+  final String role;
+  final String? nidn;
+  final String? department;
+  final String? phone;
+
+  DosenProfile({
+    required this.name,
+    required this.email,
+    required this.role,
+    this.nidn,
+    this.department,
+    this.phone,
+  });
+
+  factory DosenProfile.fromJson(Map<String, dynamic> json) {
+    return DosenProfile(
+      name: (json['name'] ?? '').toString(),
+      email: (json['email'] ?? '').toString(),
+      role: (json['role'] ?? 'dosen').toString(),
+      nidn: json['nidn']?.toString(),
+      department: json['department']?.toString(),
+      phone: json['phone']?.toString(),
+    );
+  }
+}
