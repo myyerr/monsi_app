@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
+import '../services/notification_service.dart';
 import '../theme.dart';
 import 'profile_screen.dart';
 import 'student_detail_screen.dart';
@@ -32,11 +34,49 @@ class _HomeShellState extends State<HomeShell> {
   List<LeaveItem> _leaves = [];
   List<MilestoneItem> _milestones = [];
   List<NotificationItem> _notifications = [];
+  Timer? _pollTimer;
+  int _lastPendingTotal = -1;
 
   @override
   void initState() {
     super.initState();
     _loadAll();
+    _pollTimer = Timer.periodic(Duration(seconds: 60), (_) => _pollPendingUpdates());
+  }
+
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _pollPendingUpdates() async {
+    try {
+      final results = await Future.wait([
+        widget.api.fetchPendingStudents(),
+        widget.api.fetchLeaves(),
+      ]);
+      if (!mounted) return;
+      final pendingSt = results[0] as List<PendingStudentItem>;
+      final leaves = results[1] as List<LeaveItem>;
+      final awaitingReview = pendingSt.where((s) => s.approvalStatus == 'pending').length;
+      final pendingLeaves = leaves.where((l) => l.status == 'pending').length;
+      final total = awaitingReview + pendingLeaves;
+
+      if (_lastPendingTotal >= 0 && total > _lastPendingTotal) {
+        await NotificationService.instance.showPendingAlert(
+          title: 'Antrean Baru di MonSI',
+          body: '$awaitingReview pendaftaran mahasiswa & $pendingLeaves pengajuan izin menunggu.',
+        );
+      }
+      _lastPendingTotal = total;
+      setState(() {
+        _pendingStudents = pendingSt;
+        _leaves = leaves;
+      });
+    } catch (_) {
+      // Silent ignore during background foreground polling
+    }
   }
 
   Future<void> _loadAll() async {
@@ -65,6 +105,9 @@ class _HomeShellState extends State<HomeShell> {
         _leaves = results[4] as List<LeaveItem>;
         _milestones = results[5] as List<MilestoneItem>;
         _notifications = results[6] as List<NotificationItem>;
+        final awaitingReview = _pendingStudents.where((s) => s.approvalStatus == 'pending').length;
+        final pendingLeaves = _leaves.where((l) => l.status == 'pending').length;
+        _lastPendingTotal = awaitingReview + pendingLeaves;
       });
     } catch (e) {
       if (!mounted) return;
@@ -76,22 +119,82 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
-  Future<void> _decideStudent(PendingStudentItem st, String decision) async {
+  Future<void> _decideStudent(PendingStudentItem st, String decision, {String? reason}) async {
+    MonsiFeedback.tap();
     try {
-      final msg = await widget.api.decideStudent(st.id, decision);
+      final msg = await widget.api.decideStudent(st.id, decision, reason: reason);
       if (!mounted) return;
+      MonsiFeedback.success();
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
       await _loadAll();
     } catch (e) {
       if (!mounted) return;
+      MonsiFeedback.error();
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
     }
   }
 
+  Future<void> _openRejectStudentDialog(PendingStudentItem st) async {
+    final ctrl = TextEditingController();
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: MonsiColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: MonsiColors.border, width: 1.5),
+        ),
+        title: Text('Tolak Pendaftaran', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Alasan penolakan akan dikirim ke email kampus ${st.email}.',
+              style: TextStyle(fontSize: 12, color: MonsiColors.muted),
+            ),
+            SizedBox(height: 10),
+            TextField(
+              controller: ctrl,
+              maxLines: 3,
+              decoration: InputDecoration(
+                hintText: 'Tuliskan alasan penolakan...',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Batal')),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: MonsiColors.crimson,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () {
+              if (ctrl.text.trim().isEmpty) {
+                MonsiFeedback.error();
+                return;
+              }
+              Navigator.pop(ctx, ctrl.text.trim());
+            },
+            child: Text('Tolak & Kirim Email'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+
+    if (reason != null && reason.isNotEmpty && mounted) {
+      await _decideStudent(st, 'rejected', reason: reason);
+    }
+  }
+
   Future<void> _decideLeave(LeaveItem leave, String decision) async {
+    MonsiFeedback.tap();
     try {
       await widget.api.decideLeave(leave.id, decision);
       if (!mounted) return;
+      MonsiFeedback.success();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(decision == 'approved' ? 'Izin disetujui.' : 'Izin ditolak.'),
@@ -100,23 +203,40 @@ class _HomeShellState extends State<HomeShell> {
       await _loadAll();
     } catch (e) {
       if (!mounted) return;
+      MonsiFeedback.error();
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
     }
   }
 
+  Route<void> _slideRoute(Widget page) {
+    return PageRouteBuilder<void>(
+      pageBuilder: (_, __, ___) => page,
+      transitionDuration: Duration(milliseconds: 240),
+      reverseTransitionDuration: Duration(milliseconds: 200),
+      transitionsBuilder: (_, animation, __, child) {
+        final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
+        return FadeTransition(
+          opacity: curved,
+          child: SlideTransition(
+            position: Tween<Offset>(begin: Offset(0.06, 0), end: Offset.zero).animate(curved),
+            child: child,
+          ),
+        );
+      },
+    );
+  }
+
   void _openStudent(StudentItem student) {
+    MonsiFeedback.tap();
     Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => StudentDetailScreen(api: widget.api, student: student),
-      ),
+      _slideRoute(StudentDetailScreen(api: widget.api, student: student)),
     );
   }
 
   void _openProfile() {
+    MonsiFeedback.tap();
     Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => ProfileScreen(api: widget.api, onLogout: widget.onLogout),
-      ),
+      _slideRoute(ProfileScreen(api: widget.api, onLogout: widget.onLogout)),
     );
   }
 
@@ -167,21 +287,36 @@ class _HomeShellState extends State<HomeShell> {
               : RefreshIndicator(
                   color: MonsiColors.teal,
                   onRefresh: _loadAll,
-                  child: IndexedStack(
-                    index: _tab,
-                    children: [
-                      _buildLabTab(),
-                      _buildStudentsTab(),
-                      _buildLeavesAndFeedTab(),
-                      _buildNotificationsTab(),
-                    ],
+                  child: AnimatedSwitcher(
+                    duration: Duration(milliseconds: 220),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    transitionBuilder: (child, anim) => FadeTransition(
+                      opacity: anim,
+                      child: SlideTransition(
+                        position: Tween<Offset>(begin: Offset(0, 0.025), end: Offset.zero).animate(anim),
+                        child: child,
+                      ),
+                    ),
+                    child: KeyedSubtree(
+                      key: ValueKey(_tab),
+                      child: [
+                        _buildLabTab(),
+                        _buildStudentsTab(),
+                        _buildLeavesAndFeedTab(),
+                        _buildNotificationsTab(),
+                      ][_tab],
+                    ),
                   ),
                 ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         backgroundColor: MonsiColors.surface,
         indicatorColor: MonsiColors.tealSoft,
-        onDestinationSelected: (i) => setState(() => _tab = i),
+        onDestinationSelected: (i) {
+          if (i != _tab) MonsiFeedback.tap();
+          setState(() => _tab = i);
+        },
         destinations: [
           NavigationDestination(
             icon: Icon(Icons.wifi_tethering_outlined),
@@ -634,11 +769,14 @@ class _HomeShellState extends State<HomeShell> {
                           Expanded(
                             child: Text(st.name, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
                           ),
-                          StatusPill.amber('Baru'),
+                          st.approvalStatus == 'awaiting_verification'
+                              ? StatusPill.teal('Menunggu OTP')
+                              : StatusPill.amber('Baru'),
                         ],
                       ),
                       SizedBox(height: 3),
                       Text('${st.nim}  |  ${st.prodi} (${st.angkatan})', style: TextStyle(fontSize: 12, color: MonsiColors.muted)),
+                      Text(st.email, style: TextStyle(fontSize: 11, color: MonsiColors.muted)),
                       if (st.thesisTitle != null && st.thesisTitle!.isNotEmpty) ...[
                         SizedBox(height: 6),
                         Text(st.thesisTitle!, style: TextStyle(fontSize: 12, color: MonsiColors.ink)),
@@ -648,14 +786,19 @@ class _HomeShellState extends State<HomeShell> {
                         children: [
                           Expanded(
                             child: FilledButton(
-                              onPressed: () => _decideStudent(st, 'approved'),
-                              child: Text('Setujui Wi-Fi'),
+                              onPressed: () => _decideStudent(
+                                st,
+                                st.approvalStatus == 'awaiting_verification' ? 'resend' : 'approved',
+                              ),
+                              child: Text(
+                                st.approvalStatus == 'awaiting_verification' ? 'Kirim Ulang OTP' : 'Setujui & Kirim OTP',
+                              ),
                             ),
                           ),
                           SizedBox(width: 10),
                           Expanded(
                             child: OutlinedButton(
-                              onPressed: () => _decideStudent(st, 'rejected'),
+                              onPressed: () => _openRejectStudentDialog(st),
                               child: Text('Tolak'),
                             ),
                           ),
@@ -702,6 +845,7 @@ class _HomeShellState extends State<HomeShell> {
                           borderRadius: BorderRadius.circular(10),
                           child: Image.network(
                             lv.attachmentUrl!,
+                            headers: widget.api.imageAuthHeaders,
                             height: 140,
                             width: double.infinity,
                             fit: BoxFit.cover,

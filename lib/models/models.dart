@@ -356,6 +356,7 @@ class PendingStudentItem {
   final String prodi;
   final int angkatan;
   final String? thesisTitle;
+  final String approvalStatus;
 
   PendingStudentItem({
     required this.id,
@@ -365,6 +366,7 @@ class PendingStudentItem {
     required this.prodi,
     required this.angkatan,
     this.thesisTitle,
+    this.approvalStatus = 'pending',
   });
 
   factory PendingStudentItem.fromJson(Map<String, dynamic> json) {
@@ -376,6 +378,7 @@ class PendingStudentItem {
       prodi: (json['prodi'] ?? '').toString(),
       angkatan: (json['angkatan'] as num?)?.toInt() ?? 2022,
       thesisTitle: json['thesis_title']?.toString(),
+      approvalStatus: (json['approval_status'] ?? 'pending').toString(),
     );
   }
 }

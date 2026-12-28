@@ -28,6 +28,13 @@ class ApiService {
   String get userName => _userName ?? 'Dosen Pembimbing';
   String get userRole => _userRole ?? 'dosen';
 
+  Map<String, String> get imageAuthHeaders {
+    if (_token != null && _token!.isNotEmpty) {
+      return {'Authorization': 'Bearer $_token'};
+    }
+    return const {};
+  }
+
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
     _serverUrl = prefs.getString(_kServerUrlKey) ?? defaultServerUrl;
@@ -156,12 +163,16 @@ class ApiService {
     return list.map((e) => PendingStudentItem.fromJson(e as Map<String, dynamic>)).toList();
   }
 
-  Future<String> decideStudent(int studentId, String decision) async {
+  Future<String> decideStudent(int studentId, String decision, {String? reason}) async {
+    final payload = <String, dynamic>{'decision': decision};
+    if (reason != null && reason.trim().isNotEmpty) {
+      payload['reason'] = reason.trim();
+    }
     final res = await http
         .post(
           _uri('/dosen/students/$studentId/decide'),
           headers: _headers(),
-          body: jsonEncode({'decision': decision}),
+          body: jsonEncode(payload),
         )
         .timeout(Duration(seconds: 12));
     final data = await _decodeResponse(res);

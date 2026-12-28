@@ -30,18 +30,25 @@ jobs:
       - name: Generate Android platform scaffolding
         run: flutter create --platforms=android --org id.ac.monsi --project-name monsi_dosen .
 
-      - name: Configure AndroidManifest for campus LAN HTTP & Internet
+      - name: Configure AndroidManifest and Gradle for LAN HTTP & Local Notifications
         run: |
           python3 - << 'PY'
           from pathlib import Path
+
           manifest_path = Path("android/app/src/main/AndroidManifest.xml")
           text = manifest_path.read_text(encoding="utf-8")
-          if "android.permission.INTERNET" not in text:
-              text = text.replace(
-                  "<application",
-                  '    <uses-permission android:name="android.permission.INTERNET"/>\n    <application',
-                  1,
-              )
+          perms = [
+              'android.permission.INTERNET',
+              'android.permission.POST_NOTIFICATIONS',
+              'android.permission.VIBRATE',
+          ]
+          for p in perms:
+              if p not in text:
+                  text = text.replace(
+                      "<application",
+                      f'    <uses-permission android:name="{p}"/>\n    <application',
+                      1,
+                  )
           if "android:usesCleartextTraffic" not in text:
               text = text.replace(
                   "<application",
@@ -50,6 +57,43 @@ jobs:
               )
           text = text.replace('android:label="monsi_dosen"', 'android:label="MonSI Dosen"')
           manifest_path.write_text(text, encoding="utf-8")
+
+          # Enable core library desugaring required by flutter_local_notifications
+          kts_path = Path("android/app/build.gradle.kts")
+          groovy_path = Path("android/app/build.gradle")
+          if kts_path.exists():
+              g = kts_path.read_text(encoding="utf-8")
+              if "isCoreLibraryDesugaringEnabled" not in g:
+                  g = g.replace(
+                      "compileOptions {",
+                      "compileOptions {\n        isCoreLibraryDesugaringEnabled = true",
+                      1,
+                  )
+              if "desugar_jdk_libs" not in g:
+                  if "dependencies {" in g:
+                      g = g.replace(
+                          "dependencies {",
+                          'dependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")',
+                          1,
+                      )
+                  else:
+                      g += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+              kts_path.write_text(g, encoding="utf-8")
+          elif groovy_path.exists():
+              g = groovy_path.read_text(encoding="utf-8")
+              if "coreLibraryDesugaringEnabled" not in g:
+                  g = g.replace(
+                      "compileOptions {",
+                      "compileOptions {\n        coreLibraryDesugaringEnabled true",
+                      1,
+                  )
+              if "desugar_jdk_libs" not in g:
+                  g = g.replace(
+                      "dependencies {",
+                      "dependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'",
+                      1,
+                  )
+              groovy_path.write_text(g, encoding="utf-8")
           PY
 
       - name: Install dependencies

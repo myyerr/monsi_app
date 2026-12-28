@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'services/api_service.dart';
+import 'services/notification_service.dart';
 import 'theme.dart';
 import 'screens/login_screen.dart';
 import 'screens/home_shell.dart';
@@ -8,6 +9,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final api = ApiService();
   await api.init();
+  await NotificationService.instance.init();
   runApp(MonsiDosenApp(api: api));
 }
 
@@ -46,9 +48,14 @@ class _MonsiDosenAppState extends State<MonsiDosenApp> {
       title: 'MonSI Dosen',
       debugShowCheckedModeBanner: false,
       theme: buildMonsiTheme(),
-      home: _loggedIn
-          ? HomeShell(api: widget.api, onLogout: _onLogout)
-          : LoginScreen(api: widget.api, onLoginSuccess: _onLoginSuccess),
+      home: AnimatedSwitcher(
+        duration: Duration(milliseconds: 280),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        child: _loggedIn
+            ? HomeShell(key: ValueKey('home'), api: widget.api, onLogout: _onLogout)
+            : LoginScreen(key: ValueKey('login'), api: widget.api, onLoginSuccess: _onLoginSuccess),
+      ),
     );
   }
 }

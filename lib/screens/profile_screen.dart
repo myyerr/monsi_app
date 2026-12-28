@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
+import '../services/notification_service.dart';
 import '../theme.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -52,13 +53,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _submitPassword() async {
+    if (_currentCtrl.text.isEmpty || _newCtrl.text.isEmpty) {
+      MonsiFeedback.error();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Password lama dan baru wajib diisi.')),
+      );
+      return;
+    }
     if (_newCtrl.text.length < 6) {
+      MonsiFeedback.error();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Password baru minimal 6 karakter.')),
       );
       return;
     }
     if (_newCtrl.text != _confirmCtrl.text) {
+      MonsiFeedback.error();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Konfirmasi password tidak cocok.')),
       );
@@ -75,10 +85,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _currentCtrl.clear();
       _newCtrl.clear();
       _confirmCtrl.clear();
+      MonsiFeedback.success();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
       }
     } catch (e) {
+      MonsiFeedback.error();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
       }
@@ -179,10 +191,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   child: Column(
                     children: [
                       _infoRow('NIDN', (_profile?.nidn?.isNotEmpty == true) ? _profile!.nidn! : '-'),
-                      Divider(color: MonsiColors.border, height: 14),
+                      Divider(color: MonsiColors.borderSoft, height: 14),
                       _infoRow('Program Studi', (_profile?.department?.isNotEmpty == true) ? _profile!.department! : '-'),
-                      Divider(color: MonsiColors.border, height: 14),
-                      _infoRow('Server', widget.api.serverUrl),
                     ],
                   ),
                 ),
