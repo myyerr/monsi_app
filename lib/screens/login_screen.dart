@@ -160,18 +160,11 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ),
                         ),
-                        Container(
-                          padding: EdgeInsets.all(6),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: Image.asset(
-                            'assets/monsi_logo.png',
-                            width: 58,
-                            height: 58,
-                            fit: BoxFit.contain,
-                          ),
+                        Image.asset(
+                          'assets/monsi_logo_light.png',
+                          width: 64,
+                          height: 64,
+                          fit: BoxFit.contain,
                         ),
                         SizedBox(height: 14),
                         Text(
