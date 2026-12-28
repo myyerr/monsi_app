@@ -227,11 +227,6 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                               SizedBox(height: 10),
                               Text(st.thesisTitle!, style: TextStyle(fontSize: 13, color: Colors.white, height: 1.4)),
                             ],
-                            SizedBox(height: 10),
-                            Text(
-                              '${st.badgesCount} badge terbuka (${st.badgePoints} poin)',
-                              style: TextStyle(fontSize: 12, color: Color(0xFFFCD34D), fontWeight: FontWeight.w600),
-                            ),
                           ],
                         ),
                       ),

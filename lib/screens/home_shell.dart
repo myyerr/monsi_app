@@ -32,16 +32,15 @@ class _HomeShellState extends State<HomeShell> {
   List<StudentItem> _students = [];
   List<PendingStudentItem> _pendingStudents = [];
   List<LeaveItem> _leaves = [];
-  List<MilestoneItem> _milestones = [];
   List<NotificationItem> _notifications = [];
   Timer? _pollTimer;
-  int _lastPendingTotal = -1;
 
   @override
   void initState() {
     super.initState();
+    NotificationService.instance.requestPermission();
     _loadAll();
-    _pollTimer = Timer.periodic(Duration(seconds: 60), (_) => _pollPendingUpdates());
+    _pollTimer = Timer.periodic(Duration(seconds: 30), (_) => _pollPendingUpdates());
   }
 
   @override
@@ -55,27 +54,28 @@ class _HomeShellState extends State<HomeShell> {
       final results = await Future.wait([
         widget.api.fetchPendingStudents(),
         widget.api.fetchLeaves(),
+        widget.api.fetchNotifications(),
       ]);
       if (!mounted) return;
       final pendingSt = results[0] as List<PendingStudentItem>;
       final leaves = results[1] as List<LeaveItem>;
+      final notifs = results[2] as List<NotificationItem>;
       final awaitingReview = pendingSt.where((s) => s.approvalStatus == 'pending').length;
       final pendingLeaves = leaves.where((l) => l.status == 'pending').length;
-      final total = awaitingReview + pendingLeaves;
 
-      if (_lastPendingTotal >= 0 && total > _lastPendingTotal) {
-        await NotificationService.instance.showPendingAlert(
-          title: 'Antrean Baru di MonSI',
-          body: '$awaitingReview pendaftaran mahasiswa & $pendingLeaves pengajuan izin menunggu.',
-        );
-      }
-      _lastPendingTotal = total;
+      await NotificationService.instance.checkAndNotifyPending(
+        pendingStudents: awaitingReview,
+        pendingLeaves: pendingLeaves,
+      );
+
+      if (!mounted) return;
       setState(() {
         _pendingStudents = pendingSt;
         _leaves = leaves;
+        _notifications = notifs;
       });
     } catch (_) {
-      // Silent ignore during background foreground polling
+      // Silent ignore during foreground polling
     }
   }
 
@@ -92,23 +92,27 @@ class _HomeShellState extends State<HomeShell> {
         widget.api.fetchStudents(),
         widget.api.fetchPendingStudents(),
         widget.api.fetchLeaves(),
-        widget.api.fetchMilestones(),
         widget.api.fetchNotifications(),
       ]);
 
       if (!mounted) return;
+      final pendingSt = results[3] as List<PendingStudentItem>;
+      final leaves = results[4] as List<LeaveItem>;
       setState(() {
         _summary = results[0] as DashboardSummary;
         _liveSessions = results[1] as List<LiveSessionItem>;
         _students = results[2] as List<StudentItem>;
-        _pendingStudents = results[3] as List<PendingStudentItem>;
-        _leaves = results[4] as List<LeaveItem>;
-        _milestones = results[5] as List<MilestoneItem>;
-        _notifications = results[6] as List<NotificationItem>;
-        final awaitingReview = _pendingStudents.where((s) => s.approvalStatus == 'pending').length;
-        final pendingLeaves = _leaves.where((l) => l.status == 'pending').length;
-        _lastPendingTotal = awaitingReview + pendingLeaves;
+        _pendingStudents = pendingSt;
+        _leaves = leaves;
+        _notifications = results[5] as List<NotificationItem>;
       });
+
+      final awaitingReview = pendingSt.where((s) => s.approvalStatus == 'pending').length;
+      final pendingLeaves = leaves.where((l) => l.status == 'pending').length;
+      await NotificationService.instance.checkAndNotifyPending(
+        pendingStudents: awaitingReview,
+        pendingLeaves: pendingLeaves,
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = e.toString());
@@ -248,7 +252,10 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
-    final titles = ['Pantauan Lab', 'Mahasiswa Bimbingan', 'Izin & Pencapaian', 'Notifikasi'];
+    final titles = ['Pantauan Lab', 'Mahasiswa Bimbingan', 'Persetujuan & Izin', 'Notifikasi'];
+    final pendingBadgeCount = _pendingStudents.where((s) => s.approvalStatus == 'pending').length +
+        _leaves.where((l) => l.status == 'pending').length;
+    final unreadNotifCount = _notifications.where((n) => !n.isRead).length;
 
     return Scaffold(
       appBar: AppBar(
@@ -329,13 +336,33 @@ class _HomeShellState extends State<HomeShell> {
             label: 'Bimbingan',
           ),
           NavigationDestination(
-            icon: Icon(Icons.emoji_events_outlined),
-            selectedIcon: Icon(Icons.emoji_events, color: MonsiColors.teal),
-            label: 'Izin & Feed',
+            icon: Badge(
+              isLabelVisible: pendingBadgeCount > 0,
+              backgroundColor: MonsiColors.crimson,
+              label: Text('$pendingBadgeCount'),
+              child: Icon(Icons.fact_check_outlined),
+            ),
+            selectedIcon: Badge(
+              isLabelVisible: pendingBadgeCount > 0,
+              backgroundColor: MonsiColors.crimson,
+              label: Text('$pendingBadgeCount'),
+              child: Icon(Icons.fact_check, color: MonsiColors.teal),
+            ),
+            label: 'Antrean',
           ),
           NavigationDestination(
-            icon: Icon(Icons.notifications_none),
-            selectedIcon: Icon(Icons.notifications, color: MonsiColors.teal),
+            icon: Badge(
+              isLabelVisible: unreadNotifCount > 0,
+              backgroundColor: MonsiColors.crimson,
+              label: Text('$unreadNotifCount'),
+              child: Icon(Icons.notifications_none),
+            ),
+            selectedIcon: Badge(
+              isLabelVisible: unreadNotifCount > 0,
+              backgroundColor: MonsiColors.crimson,
+              label: Text('$unreadNotifCount'),
+              child: Icon(Icons.notifications, color: MonsiColors.teal),
+            ),
             label: 'Notif',
           ),
         ],
@@ -701,7 +728,7 @@ class _HomeShellState extends State<HomeShell> {
                 ),
                 SizedBox(height: 3),
                 Text(
-                  '${st.nim}  |  ${st.stageLabel}  |  ${st.badgesCount} badge',
+                  '${st.nim}  |  ${st.stageLabel}',
                   style: TextStyle(fontSize: 12, color: MonsiColors.muted),
                 ),
                 SizedBox(height: 10),
@@ -882,37 +909,6 @@ class _HomeShellState extends State<HomeShell> {
                           ),
                         ],
                       ),
-                    ],
-                  ),
-                ),
-              )),
-        SizedBox(height: 20),
-        Text(
-          'Feed Pencapaian Lab Terbaru',
-          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: MonsiColors.ink),
-        ),
-        SizedBox(height: 10),
-        if (_milestones.isEmpty)
-          SheetBox(
-            child: Text('Belum ada pencapaian tercatat.', style: TextStyle(fontSize: 13, color: MonsiColors.muted)),
-          )
-        else
-          ..._milestones.map((m) => Padding(
-                padding: EdgeInsets.only(bottom: 10),
-                child: SheetBox(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(m.title, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                          ),
-                          if (m.badge != null) StatusPill.teal(m.badge!),
-                        ],
-                      ),
-                      SizedBox(height: 6),
-                      Text(m.message, style: TextStyle(fontSize: 12, color: MonsiColors.muted)),
                     ],
                   ),
                 ),

@@ -456,6 +456,7 @@ class NotificationItem {
   final String title;
   final String body;
   final String createdAt;
+  final bool isRead;
 
   NotificationItem({
     required this.id,
@@ -463,6 +464,7 @@ class NotificationItem {
     required this.title,
     required this.body,
     required this.createdAt,
+    this.isRead = false,
   });
 
   factory NotificationItem.fromJson(Map<String, dynamic> json) {
@@ -472,6 +474,7 @@ class NotificationItem {
       title: (json['title'] ?? '').toString(),
       body: (json['body'] ?? '').toString(),
       createdAt: (json['created_at'] ?? '').toString(),
+      isRead: json['read_at'] != null,
     );
   }
 }
