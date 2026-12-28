@@ -363,10 +363,10 @@ class _HomeShellState extends State<HomeShell> {
                 bg = MonsiColors.teal;
                 fg = Colors.white;
               } else if (cell.level == 2) {
-                bg = Color(0xFF14B8A6);
+                bg = Color(0xFF8AA323);
                 fg = Colors.white;
               } else if (cell.level == 1) {
-                bg = Color(0xFF99F6E4);
+                bg = MonsiColors.primary;
                 fg = MonsiColors.ink;
               } else {
                 bg = cell.isWeekend ? MonsiColors.canvas : Colors.white;

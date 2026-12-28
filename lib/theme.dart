@@ -1,25 +1,27 @@
 import 'package:flutter/material.dart';
 
 class MonsiColors {
-  static const canvas = Color(0xFFF3F4F0);
+  static const canvas = Color(0xFFECEEF0);
   static const surface = Color(0xFFFFFFFF);
-  static const recessed = Color(0xFFECEFE9);
-  static const focal = Color(0xFF0D2B2A);
-  static const focalEnd = Color(0xFF123D3A);
-  static const mint = Color(0xFF99E2D4);
-  static const focalMuted = Color(0xFFB4CEC9);
+  static const recessed = Color(0xFFDCE8AD);
+  static const focal = Color(0xFF2A2B22);
+  static const focalEnd = Color(0xFF23241C);
+  static const primary = Color(0xFFD4ED57);
+  static const mint = Color(0xFFD4ED57);
+  static const focalMuted = Color(0xFFD1D5DB);
 
-  static const ink = Color(0xFF122026);
-  static const muted = Color(0xFF4B5E63);
-  static const border = Color(0xFFDCE1DC);
+  static const ink = Color(0xFF111827);
+  static const muted = Color(0xFF4B5563);
+  static const border = Color(0xFF2A2B22);
+  static const borderSoft = Color(0xFFC9CFC6);
 
-  static const teal = Color(0xFF0F766E);
-  static const tealSoft = Color(0xFFE3F2EF);
+  static const teal = Color(0xFF5A6A18);
+  static const tealSoft = Color(0xFFDCE8AD);
   static const amber = Color(0xFFB45309);
   static const amberSoft = Color(0xFFFEF3C7);
   static const crimson = Color(0xFFBE123C);
   static const crimsonSoft = Color(0xFFFFE4E6);
-  static const slateSoft = Color(0xFFE7ECE8);
+  static const slateSoft = Color(0xFFE5E7EB);
 }
 
 ThemeData buildMonsiTheme() {
@@ -49,34 +51,36 @@ ThemeData buildMonsiTheme() {
       fillColor: MonsiColors.surface,
       contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: BorderSide(color: MonsiColors.border),
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide(color: MonsiColors.border, width: 1.5),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: BorderSide(color: MonsiColors.border),
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide(color: MonsiColors.border, width: 1.5),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: BorderSide(color: MonsiColors.teal, width: 1.6),
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide(color: MonsiColors.teal, width: 2),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: MonsiColors.teal,
-        foregroundColor: Colors.white,
+        backgroundColor: MonsiColors.primary,
+        foregroundColor: MonsiColors.ink,
         minimumSize: Size(48, 46),
         padding: EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        textStyle: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+        side: BorderSide(color: MonsiColors.border, width: 1.5),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        textStyle: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
+        backgroundColor: MonsiColors.surface,
         foregroundColor: MonsiColors.ink,
         minimumSize: Size(48, 46),
-        side: BorderSide(color: MonsiColors.border),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        side: BorderSide(color: MonsiColors.border, width: 1.5),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         textStyle: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
       ),
     ),
@@ -98,13 +102,13 @@ class SheetBox extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: MonsiColors.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: MonsiColors.border),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: MonsiColors.border, width: 1.5),
         boxShadow: [
           BoxShadow(
-            color: Color(0x0D122026),
-            blurRadius: 16,
-            offset: Offset(0, 6),
+            color: Color(0x242A2B22),
+            blurRadius: 0,
+            offset: Offset(0, 4),
           ),
         ],
       ),
@@ -134,11 +138,12 @@ class FocalBox extends StatelessWidget {
           colors: [MonsiColors.focal, MonsiColors.focalEnd],
         ),
         borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: MonsiColors.border, width: 1.5),
         boxShadow: [
           BoxShadow(
-            color: Color(0x2E0D2B2A),
-            blurRadius: 20,
-            offset: Offset(0, 10),
+            color: Color(0x382A2B22),
+            blurRadius: 0,
+            offset: Offset(0, 5),
           ),
         ],
       ),
@@ -161,7 +166,7 @@ class StatusPill extends StatelessWidget {
   });
 
   factory StatusPill.teal(String label) =>
-      StatusPill(label: label, bg: MonsiColors.tealSoft, fg: MonsiColors.teal);
+      StatusPill(label: label, bg: MonsiColors.tealSoft, fg: MonsiColors.focal);
 
   factory StatusPill.amber(String label) =>
       StatusPill(label: label, bg: MonsiColors.amberSoft, fg: MonsiColors.amber);
@@ -179,10 +184,11 @@ class StatusPill extends StatelessWidget {
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: fg.withValues(alpha: 0.35)),
       ),
       child: Text(
         label,
-        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: fg),
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: fg),
       ),
     );
   }

@@ -96,7 +96,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Batal')),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: MonsiColors.crimson),
+            style: FilledButton.styleFrom(
+              backgroundColor: MonsiColors.crimson,
+              foregroundColor: Colors.white,
+            ),
             onPressed: () => Navigator.pop(ctx, true),
             child: Text('Keluar'),
           ),
@@ -211,7 +214,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       FilledButton(
                         onPressed: _savingPass ? null : _submitPassword,
                         child: _savingPass
-                            ? SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                            ? SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, color: MonsiColors.ink))
                             : Text('Simpan Password Baru'),
                       ),
                     ],

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../services/api_service.dart';
 import '../theme.dart';
 
@@ -17,7 +18,7 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  late final TextEditingController _serverController;
+  late String _serverUrl;
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _loading = false;
@@ -26,18 +27,82 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void initState() {
     super.initState();
-    _serverController = TextEditingController(text: widget.api.serverUrl);
+    _serverUrl = widget.api.serverUrl;
   }
 
   @override
   void dispose() {
-    _serverController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
 
+  Future<void> _openServerDialog() async {
+    final ctrl = TextEditingController(text: _serverUrl);
+    final updated = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: MonsiColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: MonsiColors.border, width: 1.5),
+        ),
+        title: Text(
+          'Pengaturan Server',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: MonsiColors.ink),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Ubah alamat server hanya jika IP lab atau domain MonSI berubah.',
+              style: TextStyle(fontSize: 12, color: MonsiColors.muted),
+            ),
+            SizedBox(height: 12),
+            TextField(
+              controller: ctrl,
+              keyboardType: TextInputType.url,
+              decoration: InputDecoration(
+                labelText: 'Alamat Server',
+                hintText: ApiService.defaultServerUrl,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              ctrl.text = ApiService.defaultServerUrl;
+            },
+            child: Text('Reset Default', style: TextStyle(color: MonsiColors.muted)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text('Batal', style: TextStyle(color: MonsiColors.ink)),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+            child: Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+
+    if (updated != null && mounted) {
+      await widget.api.setServerUrl(updated);
+      setState(() => _serverUrl = widget.api.serverUrl);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Server diatur ke $_serverUrl')),
+        );
+      }
+    }
+  }
+
   Future<void> _submit() async {
+    HapticFeedback.lightImpact();
     setState(() {
       _loading = true;
       _error = null;
@@ -45,7 +110,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
     try {
       await widget.api.login(
-        serverUrl: _serverController.text,
+        serverUrl: _serverUrl,
         identifier: _emailController.text,
         password: _passwordController.text,
       );
@@ -53,6 +118,7 @@ class _LoginScreenState extends State<LoginScreen> {
         widget.onLoginSuccess();
       }
     } catch (e) {
+      HapticFeedback.mediumImpact();
       if (mounted) {
         setState(() => _error = e.toString());
       }
@@ -65,6 +131,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isCustomServer = _serverUrl != ApiService.defaultServerUrl;
+
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -76,20 +144,32 @@ class _LoginScreenState extends State<LoginScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   FocalBox(
-                    padding: EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+                    padding: EdgeInsets.fromLTRB(20, 14, 14, 24),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
+                        Align(
+                          alignment: Alignment.topRight,
+                          child: IconButton(
+                            onPressed: _openServerDialog,
+                            tooltip: 'Pengaturan alamat server',
+                            icon: Icon(
+                              Icons.tune_rounded,
+                              size: 20,
+                              color: isCustomServer ? MonsiColors.primary : MonsiColors.focalMuted,
+                            ),
+                          ),
+                        ),
                         Container(
-                          padding: EdgeInsets.all(8),
+                          padding: EdgeInsets.all(6),
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(16),
                           ),
                           child: Image.asset(
                             'assets/monsi_logo.png',
-                            width: 56,
-                            height: 56,
+                            width: 58,
+                            height: 58,
                             fit: BoxFit.contain,
                           ),
                         ),
@@ -139,6 +219,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             decoration: BoxDecoration(
                               color: MonsiColors.crimsonSoft,
                               borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: MonsiColors.crimson.withValues(alpha: 0.4)),
                             ),
                             child: Text(
                               _error!,
@@ -147,27 +228,24 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ],
                         SizedBox(height: 16),
-                        Text('Alamat Server', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                        SizedBox(height: 6),
-                        TextField(
-                          controller: _serverController,
-                          keyboardType: TextInputType.url,
-                          decoration: InputDecoration(hintText: 'http://10.5.6.104'),
-                        ),
-                        SizedBox(height: 14),
-                        Text('Email Dosen', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                        Text('Email Dosen', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                         SizedBox(height: 6),
                         TextField(
                           controller: _emailController,
                           keyboardType: TextInputType.emailAddress,
+                          textInputAction: TextInputAction.next,
                           decoration: InputDecoration(hintText: 'dosen@lab.local'),
                         ),
                         SizedBox(height: 14),
-                        Text('Password', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                        Text('Password', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                         SizedBox(height: 6),
                         TextField(
                           controller: _passwordController,
                           obscureText: true,
+                          textInputAction: TextInputAction.done,
+                          onSubmitted: (_) {
+                            if (!_loading) _submit();
+                          },
                           decoration: InputDecoration(hintText: 'Masukkan password'),
                         ),
                         SizedBox(height: 20),
@@ -177,10 +255,18 @@ class _LoginScreenState extends State<LoginScreen> {
                               ? SizedBox(
                                   height: 18,
                                   width: 18,
-                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                  child: CircularProgressIndicator(strokeWidth: 2, color: MonsiColors.ink),
                                 )
                               : Text('Masuk'),
                         ),
+                        if (isCustomServer) ...[
+                          SizedBox(height: 10),
+                          Text(
+                            'Server aktif: $_serverUrl',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 11, color: MonsiColors.muted),
+                          ),
+                        ],
                       ],
                     ),
                   ),
