@@ -387,6 +387,7 @@ class LeaveItem {
   final String date;
   final String type;
   final String reason;
+  final String? attachmentUrl;
   final String status;
 
   LeaveItem({
@@ -396,6 +397,7 @@ class LeaveItem {
     required this.date,
     required this.type,
     required this.reason,
+    this.attachmentUrl,
     required this.status,
   });
 
@@ -407,6 +409,7 @@ class LeaveItem {
       date: (json['date'] ?? '').toString(),
       type: (json['type'] ?? '').toString(),
       reason: (json['reason'] ?? '').toString(),
+      attachmentUrl: json['attachment_url']?.toString(),
       status: (json['status'] ?? 'pending').toString(),
     );
   }

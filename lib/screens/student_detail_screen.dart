@@ -101,9 +101,8 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
 
   Widget _buildLineChartCard(LineChartDataModel chart) {
     const ranges = [
-      ('week', 'Minggu'),
-      ('month', 'Bulan'),
-      ('30d', '30 Hari'),
+      ('week', 'Minggu ini'),
+      ('month', 'Bulan ini'),
       ('90d', '3 Bulan'),
     ];
     return SheetBox(

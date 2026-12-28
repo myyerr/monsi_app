@@ -696,6 +696,30 @@ class _HomeShellState extends State<HomeShell> {
                       Text('${lv.nim}  |  Tanggal ${lv.date}', style: TextStyle(fontSize: 12, color: MonsiColors.muted)),
                       SizedBox(height: 8),
                       Text(lv.reason, style: TextStyle(fontSize: 13, color: MonsiColors.ink)),
+                      if (lv.attachmentUrl != null && lv.attachmentUrl!.isNotEmpty) ...[
+                        SizedBox(height: 10),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: Image.network(
+                            lv.attachmentUrl!,
+                            height: 140,
+                            width: double.infinity,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Container(
+                              padding: EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: MonsiColors.canvas,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: MonsiColors.borderSoft),
+                              ),
+                              child: Text(
+                                'Lampiran bukti tersimpan di portal web.',
+                                style: TextStyle(fontSize: 11, color: MonsiColors.muted),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                       SizedBox(height: 12),
                       Row(
                         children: [
