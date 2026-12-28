@@ -151,28 +151,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
           : ListView(
               padding: EdgeInsets.all(16),
               children: [
-                SheetBox(
+                FocalBox(
                   child: Column(
                     children: [
                       CircleAvatar(
                         radius: 28,
-                        backgroundColor: MonsiColors.teal,
+                        backgroundColor: Colors.white.withValues(alpha: 0.16),
                         child: Text(
                           _initials(name),
-                          style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
+                          style: TextStyle(color: MonsiColors.mint, fontSize: 18, fontWeight: FontWeight.w800),
                         ),
                       ),
                       SizedBox(height: 10),
-                      Text(name, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: MonsiColors.ink)),
+                      Text(name, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white)),
                       if (_profile?.email.isNotEmpty == true) ...[
                         SizedBox(height: 2),
-                        Text(_profile!.email, style: TextStyle(fontSize: 12, color: MonsiColors.muted)),
+                        Text(_profile!.email, style: TextStyle(fontSize: 12, color: MonsiColors.focalMuted)),
                       ],
-                      SizedBox(height: 14),
-                      Divider(color: MonsiColors.border, height: 1),
-                      SizedBox(height: 8),
+                    ],
+                  ),
+                ),
+                SizedBox(height: 14),
+                SheetBox(
+                  child: Column(
+                    children: [
                       _infoRow('NIDN', (_profile?.nidn?.isNotEmpty == true) ? _profile!.nidn! : '-'),
+                      Divider(color: MonsiColors.border, height: 14),
                       _infoRow('Program Studi', (_profile?.department?.isNotEmpty == true) ? _profile!.department! : '-'),
+                      Divider(color: MonsiColors.border, height: 14),
                       _infoRow('Server', widget.api.serverUrl),
                     ],
                   ),

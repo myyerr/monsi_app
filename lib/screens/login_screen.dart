@@ -75,37 +75,45 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(16),
-                        child: Image.asset(
-                          'assets/monsi_logo.png',
-                          width: 68,
-                          height: 68,
-                          fit: BoxFit.contain,
+                  FocalBox(
+                    padding: EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Container(
+                          padding: EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Image.asset(
+                            'assets/monsi_logo.png',
+                            width: 56,
+                            height: 56,
+                            fit: BoxFit.contain,
+                          ),
                         ),
-                      ),
-                      SizedBox(height: 12),
-                      Text(
-                        'MonSI Dosen',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w700,
-                          color: MonsiColors.ink,
+                        SizedBox(height: 14),
+                        Text(
+                          'MonSI Dosen',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                            letterSpacing: -0.3,
+                          ),
                         ),
-                      ),
-                      SizedBox(height: 2),
-                      Text(
-                        'Pantauan Skripsi & Wi-Fi Lab',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 12, color: MonsiColors.muted),
-                      ),
-                    ],
+                        SizedBox(height: 4),
+                        Text(
+                          'Pantauan Kehadiran & Progres Skripsi Lab',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 12, color: MonsiColors.focalMuted),
+                        ),
+                      ],
+                    ),
                   ),
-                  SizedBox(height: 22),
+                  SizedBox(height: 16),
                   SheetBox(
                     padding: EdgeInsets.all(20),
                     child: Column(

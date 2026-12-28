@@ -311,7 +311,7 @@ class _HomeShellState extends State<HomeShell> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Kalender Kehadiran — ${cal.monthLabel}',
+                      'Kalender Kehadiran: ${cal.monthLabel}',
                       style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: MonsiColors.ink),
                     ),
                     Text(
@@ -404,45 +404,53 @@ class _HomeShellState extends State<HomeShell> {
 
   Widget _buildLabTab() {
     final s = _summary;
+    final pendingTotal = (s?.pendingLeaves ?? 0) + (s?.pendingStudents ?? 0);
     return ListView(
       padding: EdgeInsets.all(16),
       children: [
-        Text(
-          widget.api.userName,
-          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: MonsiColors.ink),
-        ),
-        SizedBox(height: 2),
-        Text(
-          'Target kehadiran: ${formatMinutes(s?.minPresenceMinutes ?? 360)} per hari',
-          style: TextStyle(fontSize: 12, color: MonsiColors.muted),
-        ),
-        SizedBox(height: 14),
-        Row(
-          children: [
-            Expanded(
-              child: _metricBox('Online sekarang', '${s?.onlineNow ?? 0}', MonsiColors.teal),
-            ),
-            SizedBox(width: 10),
-            Expanded(
-              child: _metricBox('Total bimbingan', '${s?.totalStudents ?? 0}', MonsiColors.ink),
-            ),
-          ],
-        ),
-        SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: _metricBox('Tuntas hari ini', '${s?.hadirPenuh ?? 0}', MonsiColors.teal),
-            ),
-            SizedBox(width: 10),
-            Expanded(
-              child: _metricBox(
-                'Menunggu setuju',
-                '${(s?.pendingLeaves ?? 0) + (s?.pendingStudents ?? 0)}',
-                ((s?.pendingLeaves ?? 0) + (s?.pendingStudents ?? 0)) > 0 ? MonsiColors.amber : MonsiColors.ink,
+        FocalBox(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                widget.api.userName,
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white),
               ),
-            ),
-          ],
+              SizedBox(height: 2),
+              Text(
+                'Target harian lab: ${formatMinutes(s?.minPresenceMinutes ?? 360)}',
+                style: TextStyle(fontSize: 12, color: MonsiColors.focalMuted),
+              ),
+              SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: _focalMetric('Online sekarang', '${s?.onlineNow ?? 0}', MonsiColors.mint),
+                  ),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: _focalMetric('Total bimbingan', '${s?.totalStudents ?? 0}', Colors.white),
+                  ),
+                ],
+              ),
+              SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: _focalMetric('Tuntas hari ini', '${s?.hadirPenuh ?? 0}', Colors.white),
+                  ),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: _focalMetric(
+                      'Menunggu setuju',
+                      '$pendingTotal',
+                      pendingTotal > 0 ? Color(0xFFFCD34D) : Colors.white,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
         SizedBox(height: 16),
         if (s?.calendar != null) ...[
@@ -507,6 +515,30 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   Widget _buildStudentsTab() {
+    if (_students.isEmpty) {
+      return ListView(
+        padding: EdgeInsets.all(16),
+        children: [
+          SheetBox(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Belum ada mahasiswa bimbingan aktif',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: MonsiColors.ink),
+                ),
+                SizedBox(height: 4),
+                Text(
+                  'Mahasiswa yang mendaftar dan sudah disetujui akan muncul di daftar ini.',
+                  style: TextStyle(fontSize: 12, color: MonsiColors.muted),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
     return ListView.separated(
       padding: EdgeInsets.all(16),
       itemCount: _students.length,
@@ -747,16 +779,22 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
-  Widget _metricBox(String label, String value, Color valueColor) {
-    return SheetBox(
+  Widget _focalMetric(String label, String value, Color valueColor) {
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: TextStyle(fontSize: 12, color: MonsiColors.muted)),
-          SizedBox(height: 6),
+          Text(label, style: TextStyle(fontSize: 11, color: MonsiColors.focalMuted)),
+          SizedBox(height: 4),
           Text(
             value,
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: valueColor),
+            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: valueColor),
           ),
         ],
       ),

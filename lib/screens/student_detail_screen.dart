@@ -173,32 +173,65 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
       body: _loading && _attendances.isEmpty
           ? Center(child: CircularProgressIndicator(color: MonsiColors.teal))
           : _error != null && _attendances.isEmpty
-              ? Center(child: Text(_error!))
+              ? Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(24),
+                    child: SheetBox(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Gagal memuat detail mahasiswa',
+                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: MonsiColors.ink),
+                          ),
+                          SizedBox(height: 6),
+                          Text(
+                            _error!,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 12, color: MonsiColors.muted),
+                          ),
+                          SizedBox(height: 14),
+                          FilledButton(onPressed: _load, child: Text('Coba Lagi')),
+                        ],
+                      ),
+                    ),
+                  ),
+                )
               : RefreshIndicator(
                   color: MonsiColors.teal,
                   onRefresh: _load,
                   child: ListView(
                     padding: EdgeInsets.all(16),
                     children: [
-                      SheetBox(
+                      FocalBox(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(st.nim, style: TextStyle(fontWeight: FontWeight.w700, color: MonsiColors.muted)),
-                                StatusPill.teal(st.stageLabel),
+                                Text(st.nim, style: TextStyle(fontWeight: FontWeight.w700, color: MonsiColors.mint)),
+                                Container(
+                                  padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    st.stageLabel,
+                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white),
+                                  ),
+                                ),
                               ],
                             ),
                             if (st.thesisTitle != null && st.thesisTitle!.isNotEmpty) ...[
-                              SizedBox(height: 8),
-                              Text(st.thesisTitle!, style: TextStyle(fontSize: 13, color: MonsiColors.ink)),
+                              SizedBox(height: 10),
+                              Text(st.thesisTitle!, style: TextStyle(fontSize: 13, color: Colors.white, height: 1.4)),
                             ],
-                            SizedBox(height: 8),
+                            SizedBox(height: 10),
                             Text(
                               '${st.badgesCount} badge terbuka (${st.badgePoints} poin)',
-                              style: TextStyle(fontSize: 12, color: MonsiColors.amber, fontWeight: FontWeight.w600),
+                              style: TextStyle(fontSize: 12, color: Color(0xFFFCD34D), fontWeight: FontWeight.w600),
                             ),
                           ],
                         ),
