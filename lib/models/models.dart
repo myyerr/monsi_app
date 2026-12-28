@@ -507,3 +507,84 @@ class DosenProfile {
     );
   }
 }
+
+class ReportRowItem {
+  final int id;
+  final String nim;
+  final String name;
+  final String academicStatus;
+  final String stageLabel;
+  final int presentDays;
+  final int fullDays;
+  final double totalHours;
+  final int avgFocus;
+  final double progressActual;
+  final double progressExpected;
+  final bool isBehind;
+
+  ReportRowItem({
+    required this.id,
+    required this.nim,
+    required this.name,
+    required this.academicStatus,
+    required this.stageLabel,
+    required this.presentDays,
+    required this.fullDays,
+    required this.totalHours,
+    required this.avgFocus,
+    required this.progressActual,
+    required this.progressExpected,
+    required this.isBehind,
+  });
+
+  factory ReportRowItem.fromJson(Map<String, dynamic> json) {
+    return ReportRowItem(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      nim: (json['nim'] ?? '').toString(),
+      name: (json['name'] ?? '').toString(),
+      academicStatus: (json['academic_status'] ?? 'Aktif').toString(),
+      stageLabel: (json['stage_label'] ?? '').toString(),
+      presentDays: (json['present_days'] as num?)?.toInt() ?? 0,
+      fullDays: (json['full_days'] as num?)?.toInt() ?? 0,
+      totalHours: (json['total_hours'] as num?)?.toDouble() ?? 0,
+      avgFocus: (json['avg_focus'] as num?)?.toInt() ?? 0,
+      progressActual: (json['progress_actual'] as num?)?.toDouble() ?? 0,
+      progressExpected: (json['progress_expected'] as num?)?.toDouble() ?? 0,
+      isBehind: json['is_behind'] == true,
+    );
+  }
+}
+
+class ReportResponseModel {
+  final String preset;
+  final String rangeLabel;
+  final String periodText;
+  final int totalStudents;
+  final int behindCount;
+  final double totalHours;
+  final List<ReportRowItem> rows;
+
+  ReportResponseModel({
+    required this.preset,
+    required this.rangeLabel,
+    required this.periodText,
+    required this.totalStudents,
+    required this.behindCount,
+    required this.totalHours,
+    required this.rows,
+  });
+
+  factory ReportResponseModel.fromJson(Map<String, dynamic> json) {
+    final sum = (json['summary'] as Map<String, dynamic>?) ?? {};
+    final list = (json['rows'] as List<dynamic>?) ?? [];
+    return ReportResponseModel(
+      preset: (json['preset'] ?? 'month').toString(),
+      rangeLabel: (json['range_label'] ?? 'Bulan ini').toString(),
+      periodText: (json['period_text'] ?? '').toString(),
+      totalStudents: (sum['total_students'] as num?)?.toInt() ?? 0,
+      behindCount: (sum['behind_count'] as num?)?.toInt() ?? 0,
+      totalHours: (sum['total_hours'] as num?)?.toDouble() ?? 0,
+      rows: list.map((e) => ReportRowItem.fromJson(e as Map<String, dynamic>)).toList(),
+    );
+  }
+}

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
 import '../services/notification_service.dart';
@@ -21,32 +22,43 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   int _tab = 0;
   bool _loading = true;
+  bool _loadingReport = false;
   String? _error;
   String? _calendarMonth;
+  String _reportPreset = 'month';
 
   DashboardSummary? _summary;
   List<LiveSessionItem> _liveSessions = [];
   List<StudentItem> _students = [];
   List<PendingStudentItem> _pendingStudents = [];
   List<LeaveItem> _leaves = [];
-  List<NotificationItem> _notifications = [];
+  ReportResponseModel? _report;
   Timer? _pollTimer;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     NotificationService.instance.requestPermission();
     _loadAll();
-    _pollTimer = Timer.periodic(Duration(seconds: 30), (_) => _pollPendingUpdates());
+    _pollTimer = Timer.periodic(Duration(seconds: 15), (_) => _pollPendingUpdates());
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _pollTimer?.cancel();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _pollPendingUpdates();
+    }
   }
 
   Future<void> _pollPendingUpdates() async {
@@ -54,12 +66,12 @@ class _HomeShellState extends State<HomeShell> {
       final results = await Future.wait([
         widget.api.fetchPendingStudents(),
         widget.api.fetchLeaves(),
-        widget.api.fetchNotifications(),
+        widget.api.fetchLiveLab(),
       ]);
       if (!mounted) return;
       final pendingSt = results[0] as List<PendingStudentItem>;
       final leaves = results[1] as List<LeaveItem>;
-      final notifs = results[2] as List<NotificationItem>;
+      final live = results[2] as List<LiveSessionItem>;
       final awaitingReview = pendingSt.where((s) => s.approvalStatus == 'pending').length;
       final pendingLeaves = leaves.where((l) => l.status == 'pending').length;
 
@@ -72,18 +84,20 @@ class _HomeShellState extends State<HomeShell> {
       setState(() {
         _pendingStudents = pendingSt;
         _leaves = leaves;
-        _notifications = notifs;
+        _liveSessions = live;
       });
     } catch (_) {
       // Silent ignore during foreground polling
     }
   }
 
-  Future<void> _loadAll() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+  Future<void> _loadAll({bool silent = false}) async {
+    if (!silent) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
 
     try {
       final results = await Future.wait([
@@ -92,7 +106,7 @@ class _HomeShellState extends State<HomeShell> {
         widget.api.fetchStudents(),
         widget.api.fetchPendingStudents(),
         widget.api.fetchLeaves(),
-        widget.api.fetchNotifications(),
+        widget.api.fetchReport(preset: _reportPreset),
       ]);
 
       if (!mounted) return;
@@ -104,7 +118,8 @@ class _HomeShellState extends State<HomeShell> {
         _students = results[2] as List<StudentItem>;
         _pendingStudents = pendingSt;
         _leaves = leaves;
-        _notifications = results[5] as List<NotificationItem>;
+        _report = results[5] as ReportResponseModel;
+        _error = null;
       });
 
       final awaitingReview = pendingSt.where((s) => s.approvalStatus == 'pending').length;
@@ -115,11 +130,33 @@ class _HomeShellState extends State<HomeShell> {
       );
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.toString());
+      if (!silent) {
+        setState(() => _error = e.toString());
+      }
     } finally {
-      if (mounted) {
+      if (mounted && !silent) {
         setState(() => _loading = false);
       }
+    }
+  }
+
+  Future<void> _changeReportPreset(String preset) async {
+    if (_reportPreset == preset) return;
+    MonsiFeedback.tap();
+    setState(() {
+      _reportPreset = preset;
+      _loadingReport = true;
+    });
+    try {
+      final rep = await widget.api.fetchReport(preset: preset);
+      if (mounted) setState(() => _report = rep);
+    } catch (e) {
+      if (mounted) {
+        MonsiFeedback.error();
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+    } finally {
+      if (mounted) setState(() => _loadingReport = false);
     }
   }
 
@@ -129,8 +166,28 @@ class _HomeShellState extends State<HomeShell> {
       final msg = await widget.api.decideStudent(st.id, decision, reason: reason);
       if (!mounted) return;
       MonsiFeedback.success();
+      setState(() {
+        if (decision == 'rejected') {
+          _pendingStudents = _pendingStudents.where((x) => x.id != st.id).toList();
+        } else {
+          _pendingStudents = _pendingStudents
+              .map((x) => x.id == st.id
+                  ? PendingStudentItem(
+                      id: x.id,
+                      nim: x.nim,
+                      name: x.name,
+                      email: x.email,
+                      prodi: x.prodi,
+                      angkatan: x.angkatan,
+                      thesisTitle: x.thesisTitle,
+                      approvalStatus: 'awaiting_verification',
+                    )
+                  : x)
+              .toList();
+        }
+      });
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
-      await _loadAll();
+      await _loadAll(silent: true);
     } catch (e) {
       if (!mounted) return;
       MonsiFeedback.error();
@@ -199,12 +256,15 @@ class _HomeShellState extends State<HomeShell> {
       await widget.api.decideLeave(leave.id, decision);
       if (!mounted) return;
       MonsiFeedback.success();
+      setState(() {
+        _leaves = _leaves.where((l) => l.id != leave.id).toList();
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(decision == 'approved' ? 'Izin disetujui.' : 'Izin ditolak.'),
         ),
       );
-      await _loadAll();
+      await _loadAll(silent: true);
     } catch (e) {
       if (!mounted) return;
       MonsiFeedback.error();
@@ -252,10 +312,9 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
-    final titles = ['Pantauan Lab', 'Mahasiswa Bimbingan', 'Persetujuan & Izin', 'Notifikasi'];
+    final titles = ['Pantauan Lab', 'Mahasiswa Bimbingan', 'Persetujuan & Izin', 'Laporan Bimbingan'];
     final pendingBadgeCount = _pendingStudents.where((s) => s.approvalStatus == 'pending').length +
         _leaves.where((l) => l.status == 'pending').length;
-    final unreadNotifCount = _notifications.where((n) => !n.isRead).length;
 
     return Scaffold(
       appBar: AppBar(
@@ -311,7 +370,7 @@ class _HomeShellState extends State<HomeShell> {
                         _buildLabTab(),
                         _buildStudentsTab(),
                         _buildLeavesAndFeedTab(),
-                        _buildNotificationsTab(),
+                        _buildReportTab(),
                       ][_tab],
                     ),
                   ),
@@ -351,19 +410,9 @@ class _HomeShellState extends State<HomeShell> {
             label: 'Antrean',
           ),
           NavigationDestination(
-            icon: Badge(
-              isLabelVisible: unreadNotifCount > 0,
-              backgroundColor: MonsiColors.crimson,
-              label: Text('$unreadNotifCount'),
-              child: Icon(Icons.notifications_none),
-            ),
-            selectedIcon: Badge(
-              isLabelVisible: unreadNotifCount > 0,
-              backgroundColor: MonsiColors.crimson,
-              label: Text('$unreadNotifCount'),
-              child: Icon(Icons.notifications, color: MonsiColors.teal),
-            ),
-            label: 'Notif',
+            icon: Icon(Icons.assessment_outlined),
+            selectedIcon: Icon(Icons.assessment, color: MonsiColors.teal),
+            label: 'Laporan',
           ),
         ],
       ),
@@ -748,7 +797,9 @@ class _HomeShellState extends State<HomeShell> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'Hari ini: ${formatMinutes(st.todayMinutes)} (Fokus ${st.focusScore}%)',
+                      st.todayMinutes > 0
+                          ? 'Hari ini: ${formatMinutes(st.todayMinutes)} (Fokus ${st.focusScore}%)'
+                          : 'Belum hadir hari ini',
                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: MonsiColors.ink),
                     ),
                     Text(
@@ -917,28 +968,150 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
-  Widget _buildNotificationsTab() {
+  Widget _buildReportTab() {
+    final rep = _report;
+    const presets = [
+      ('week', 'Minggu ini'),
+      ('month', 'Bulan ini'),
+      ('6months', '6 Bulan'),
+    ];
+
     return ListView(
       padding: EdgeInsets.all(16),
       children: [
-        if (_notifications.isEmpty)
-          SheetBox(
-            child: Text('Belum ada notifikasi.', style: TextStyle(fontSize: 13, color: MonsiColors.muted)),
+        SheetBox(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Rekap Kehadiran & Progres',
+                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: MonsiColors.ink),
+                        ),
+                        if (rep != null)
+                          Text(
+                            rep.periodText,
+                            style: TextStyle(fontSize: 11, color: MonsiColors.muted),
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (rep != null && rep.rows.isNotEmpty)
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: Size(0, 36),
+                        padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      ),
+                      onPressed: () {
+                        final lines = <String>[
+                          'Laporan MonSI (${rep.rangeLabel}: ${rep.periodText})',
+                          ...rep.rows.map((r) =>
+                              '- ${r.name} (${r.nim}): ${r.presentDays} hari, ${r.totalHours}j, Fokus ${r.avgFocus}%, Progres ${r.progressActual.toStringAsFixed(0)}% (${r.isBehind ? 'Terlambat' : 'Sesuai jadwal'})'),
+                        ];
+                        Clipboard.setData(ClipboardData(text: lines.join('\n')));
+                        MonsiFeedback.success();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Ringkasan laporan disalin ke clipboard.')),
+                        );
+                      },
+                      icon: Icon(Icons.copy, size: 14),
+                      label: Text('Salin', style: TextStyle(fontSize: 12)),
+                    ),
+                ],
+              ),
+              SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                children: presets.map((p) {
+                  final active = _reportPreset == p.$1;
+                  return ChoiceChip(
+                    label: Text(
+                      p.$2,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: active ? MonsiColors.ink : MonsiColors.muted,
+                      ),
+                    ),
+                    selected: active,
+                    selectedColor: MonsiColors.primary,
+                    backgroundColor: MonsiColors.canvas,
+                    side: BorderSide(color: active ? MonsiColors.border : MonsiColors.borderSoft),
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (_) => _changeReportPreset(p.$1),
+                  );
+                }).toList(),
+              ),
+            ],
+          ),
+        ),
+        SizedBox(height: 12),
+        if (_loadingReport)
+          Padding(
+            padding: EdgeInsets.symmetric(vertical: 28),
+            child: Center(child: CircularProgressIndicator(color: MonsiColors.teal)),
           )
-        else
-          ..._notifications.map((n) => Padding(
+        else if (rep == null || rep.rows.isEmpty)
+          SheetBox(
+            child: Text('Belum ada data laporan pada periode ini.', style: TextStyle(fontSize: 13, color: MonsiColors.muted)),
+          )
+        else ...[
+          FocalBox(
+            padding: EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Expanded(child: _focalMetric('Total Jam', '${rep.totalHours}j', MonsiColors.mint)),
+                SizedBox(width: 8),
+                Expanded(child: _focalMetric('Mahasiswa', '${rep.totalStudents}', Colors.white)),
+                SizedBox(width: 8),
+                Expanded(
+                  child: _focalMetric(
+                    'Terlambat',
+                    '${rep.behindCount}',
+                    rep.behindCount > 0 ? Color(0xFFFDA4AF) : MonsiColors.mint,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SizedBox(height: 12),
+          ...rep.rows.map((r) => Padding(
                 padding: EdgeInsets.only(bottom: 10),
                 child: SheetBox(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(n.title, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: MonsiColors.ink)),
-                      SizedBox(height: 4),
-                      Text(n.body, style: TextStyle(fontSize: 12, color: MonsiColors.muted)),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text(r.name, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: MonsiColors.ink)),
+                          ),
+                          r.isBehind ? StatusPill.crimson('Terlambat') : StatusPill.teal('Sesuai jadwal'),
+                        ],
+                      ),
+                      SizedBox(height: 2),
+                      Text('${r.nim}  |  ${r.stageLabel}', style: TextStyle(fontSize: 11, color: MonsiColors.muted)),
+                      SizedBox(height: 10),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text('Hadir: ${r.presentDays}h (${r.totalHours}j)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: MonsiColors.ink)),
+                          Text('Fokus: ${r.totalHours > 0 ? '${r.avgFocus}%' : '-'}', style: TextStyle(fontSize: 12, color: MonsiColors.muted)),
+                          Text('Skripsi: ${r.progressActual.toStringAsFixed(0)}%', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: MonsiColors.teal)),
+                        ],
+                      ),
                     ],
                   ),
                 ),
               )),
+        ],
       ],
     );
   }

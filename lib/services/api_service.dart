@@ -239,6 +239,12 @@ class ApiService {
     return list.map((e) => NotificationItem.fromJson(e as Map<String, dynamic>)).toList();
   }
 
+  Future<ReportResponseModel> fetchReport({String preset = 'month'}) async {
+    final res = await http.get(_uri('/dosen/reports?preset=$preset'), headers: _headers()).timeout(Duration(seconds: 12));
+    final data = await _decodeResponse(res);
+    return ReportResponseModel.fromJson(data);
+  }
+
   Future<DosenProfile> fetchProfile() async {
     final res = await http.get(_uri('/auth/me'), headers: _headers()).timeout(Duration(seconds: 12));
     final data = await _decodeResponse(res);
