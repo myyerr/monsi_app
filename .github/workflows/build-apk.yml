@@ -30,8 +30,9 @@ jobs:
       - name: Generate Android platform scaffolding
         run: flutter create --platforms=android --org id.ac.monsi --project-name monsi_dosen .
 
-      - name: Configure AndroidManifest and Gradle for LAN HTTP & Local Notifications
+      - name: Configure AndroidManifest, Firebase, and Gradle for LAN HTTP & FCM
         run: |
+          cp firebase/google-services.json android/app/google-services.json
           python3 - << 'PY'
           from pathlib import Path
 
@@ -55,14 +56,48 @@ jobs:
                   '<application\n        android:usesCleartextTraffic="true"',
                   1,
               )
+          if "default_notification_channel_id" not in text:
+              text = text.replace(
+                  "</application>",
+                  '        <meta-data\n            android:name="com.google.firebase.messaging.default_notification_channel_id"\n            android:value="monsi_approvals"/>\n    </application>',
+                  1,
+              )
           text = text.replace('android:label="monsi_dosen"', 'android:label="MonSI Dosen"')
           manifest_path.write_text(text, encoding="utf-8")
 
-          # Enable core library desugaring required by flutter_local_notifications
+          # Add Google Services plugin to settings.gradle(.kts)
+          settings_kts = Path("android/settings.gradle.kts")
+          settings_groovy = Path("android/settings.gradle")
+          if settings_kts.exists():
+              s = settings_kts.read_text(encoding="utf-8")
+              if "com.google.gms.google-services" not in s:
+                  s = s.replace(
+                      "plugins {",
+                      'plugins {\n    id("com.google.gms.google-services") version "4.4.2" apply false',
+                      1,
+                  )
+                  settings_kts.write_text(s, encoding="utf-8")
+          elif settings_groovy.exists():
+              s = settings_groovy.read_text(encoding="utf-8")
+              if "com.google.gms.google-services" not in s:
+                  s = s.replace(
+                      "plugins {",
+                      'plugins {\n    id "com.google.gms.google-services" version "4.4.2" apply false',
+                      1,
+                  )
+                  settings_groovy.write_text(s, encoding="utf-8")
+
+          # Enable core library desugaring + google-services plugin in app/build.gradle(.kts)
           kts_path = Path("android/app/build.gradle.kts")
           groovy_path = Path("android/app/build.gradle")
           if kts_path.exists():
               g = kts_path.read_text(encoding="utf-8")
+              if "com.google.gms.google-services" not in g:
+                  g = g.replace(
+                      "plugins {",
+                      'plugins {\n    id("com.google.gms.google-services")',
+                      1,
+                  )
               if "isCoreLibraryDesugaringEnabled" not in g:
                   g = g.replace(
                       "compileOptions {",
@@ -81,6 +116,12 @@ jobs:
               kts_path.write_text(g, encoding="utf-8")
           elif groovy_path.exists():
               g = groovy_path.read_text(encoding="utf-8")
+              if "com.google.gms.google-services" not in g:
+                  g = g.replace(
+                      "plugins {",
+                      'plugins {\n    id "com.google.gms.google-services"',
+                      1,
+                  )
               if "coreLibraryDesugaringEnabled" not in g:
                   g = g.replace(
                       "compileOptions {",

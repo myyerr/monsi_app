@@ -42,13 +42,17 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    NotificationService.instance.requestPermission();
+    NotificationService.instance.onPushReceived = () {
+      if (mounted) _pollPendingUpdates();
+    };
+    NotificationService.instance.requestPermissionAndSyncToken(widget.api);
     _loadAll();
     _pollTimer = Timer.periodic(Duration(seconds: 15), (_) => _pollPendingUpdates());
   }
 
   @override
   void dispose() {
+    NotificationService.instance.onPushReceived = null;
     WidgetsBinding.instance.removeObserver(this);
     _pollTimer?.cancel();
     super.dispose();
@@ -166,6 +170,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       final msg = await widget.api.decideStudent(st.id, decision, reason: reason);
       if (!mounted) return;
       MonsiFeedback.success();
+      NotificationService.instance.clearNotifications();
       setState(() {
         if (decision == 'rejected') {
           _pendingStudents = _pendingStudents.where((x) => x.id != st.id).toList();
@@ -256,6 +261,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       await widget.api.decideLeave(leave.id, decision);
       if (!mounted) return;
       MonsiFeedback.success();
+      NotificationService.instance.clearNotifications();
       setState(() {
         _leaves = _leaves.where((l) => l.id != leave.id).toList();
       });
@@ -381,6 +387,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         indicatorColor: MonsiColors.tealSoft,
         onDestinationSelected: (i) {
           if (i != _tab) MonsiFeedback.tap();
+          if (i == 2) NotificationService.instance.clearNotifications();
           setState(() => _tab = i);
         },
         destinations: [

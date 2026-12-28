@@ -118,6 +118,21 @@ class ApiService {
     await prefs.setString(_kUserRoleKey, _userRole ?? '');
   }
 
+  Future<void> registerFcmToken(String fcmToken) async {
+    if (!isLoggedIn || fcmToken.trim().isEmpty) return;
+    try {
+      await http
+          .post(
+            _uri('/auth/fcm-token'),
+            headers: _headers(),
+            body: jsonEncode({'fcm_token': fcmToken.trim()}),
+          )
+          .timeout(Duration(seconds: 8));
+    } catch (_) {
+      // Ignore transient network errors during FCM token registration
+    }
+  }
+
   Future<void> logout() async {
     try {
       if (_token != null) {

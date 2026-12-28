@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "802774285193",
+    "project_id": "monsi-utm",
+    "storage_bucket": "monsi-utm.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:802774285193:android:91cab8bf57e72b3083bf58",
+        "android_client_info": {
+          "package_name": "id.ac.monsi.monsi_dosen"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDZpFzb5N1wtTfi0-g2DwHIblAwByMOOYQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

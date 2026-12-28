@@ -1,6 +1,19 @@
+import 'dart:async';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'api_service.dart';
+
+@pragma('vm:entry-point')
+Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  try {
+    await Firebase.initializeApp();
+  } catch (_) {
+    // Ignore duplicate init
+  }
+}
 
 class MonsiFeedback {
   static void tap() {
@@ -25,6 +38,11 @@ class NotificationService {
   static const _kLastPendingKey = 'monsi_last_notified_pending';
   final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
   bool _initialized = false;
+  bool _firebaseReady = false;
+  StreamSubscription<RemoteMessage>? _fgSub;
+  StreamSubscription<String>? _tokenSub;
+
+  VoidCallback? onPushReceived;
 
   Future<void> init() async {
     if (_initialized) return;
@@ -49,17 +67,64 @@ class NotificationService {
     } catch (_) {
       // Ignore in unit tests or unsupported environments
     }
+
+    try {
+      await Firebase.initializeApp();
+      FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+      _firebaseReady = true;
+
+      await _fgSub?.cancel();
+      _fgSub = FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+        final notif = message.notification;
+        final title = notif?.title ?? 'Notifikasi MonSI';
+        final body = notif?.body ?? 'Ada pembaruan antrean di MonSI.';
+        showPendingAlert(title: title, body: body);
+        onPushReceived?.call();
+      });
+    } catch (_) {
+      _firebaseReady = false;
+    }
   }
 
-  Future<void> requestPermission() async {
+  Future<void> requestPermissionAndSyncToken(ApiService api) async {
     await init();
+    if (_initialized) {
+      try {
+        final androidPlugin = _plugin
+            .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+        await androidPlugin?.requestNotificationsPermission();
+      } catch (_) {
+        // Ignore on older Android versions
+      }
+    }
+
+    if (_firebaseReady) {
+      try {
+        await FirebaseMessaging.instance.requestPermission(
+          alert: true,
+          badge: true,
+          sound: true,
+        );
+        final token = await FirebaseMessaging.instance.getToken();
+        if (token != null && token.isNotEmpty) {
+          await api.registerFcmToken(token);
+        }
+        await _tokenSub?.cancel();
+        _tokenSub = FirebaseMessaging.instance.onTokenRefresh.listen((newToken) {
+          api.registerFcmToken(newToken);
+        });
+      } catch (_) {
+        // Ignore if Google Play Services unavailable
+      }
+    }
+  }
+
+  Future<void> clearNotifications() async {
     if (!_initialized) return;
     try {
-      final androidPlugin = _plugin
-          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
-      await androidPlugin?.requestNotificationsPermission();
+      await _plugin.cancelAll();
     } catch (_) {
-      // Ignore permission errors on older SDKs
+      // Ignore cancel errors
     }
   }
 
@@ -73,7 +138,10 @@ class NotificationService {
       final prefs = await SharedPreferences.getInstance();
       final last = prefs.getInt(_kLastPendingKey) ?? 0;
 
-      if (total > last) {
+      if (total == 0) {
+        await clearNotifications();
+      } else if (total > last && !_firebaseReady) {
+        // Fallback local alert if FCM isn't active on device
         final parts = <String>[];
         if (pendingStudents > 0) parts.add('$pendingStudents pendaftaran mahasiswa baru');
         if (pendingLeaves > 0) parts.add('$pendingLeaves pengajuan izin');
