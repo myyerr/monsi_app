@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
 import '../services/notification_service.dart';
+import '../services/report_export_service.dart';
 import '../theme.dart';
 import 'profile_screen.dart';
 import 'student_detail_screen.dart';
@@ -68,14 +68,20 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   Future<void> _pollPendingUpdates() async {
     try {
       final results = await Future.wait([
+        widget.api.fetchDashboard(month: _calendarMonth),
         widget.api.fetchPendingStudents(),
         widget.api.fetchLeaves(),
         widget.api.fetchLiveLab(),
+        widget.api.fetchStudents(),
+        widget.api.fetchReport(preset: _reportPreset),
       ]);
       if (!mounted) return;
-      final pendingSt = results[0] as List<PendingStudentItem>;
-      final leaves = results[1] as List<LeaveItem>;
-      final live = results[2] as List<LiveSessionItem>;
+      final summary = results[0] as DashboardSummary;
+      final pendingSt = results[1] as List<PendingStudentItem>;
+      final leaves = results[2] as List<LeaveItem>;
+      final live = results[3] as List<LiveSessionItem>;
+      final students = results[4] as List<StudentItem>;
+      final report = results[5] as ReportResponseModel;
       final awaitingReview = pendingSt.where((s) => s.approvalStatus == 'pending').length;
       final pendingLeaves = leaves.where((l) => l.status == 'pending').length;
 
@@ -86,9 +92,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
       if (!mounted) return;
       setState(() {
+        _summary = summary;
         _pendingStudents = pendingSt;
         _leaves = leaves;
         _liveSessions = live;
+        _students = students;
+        _report = report;
       });
     } catch (_) {
       // Silent ignore during foreground polling
@@ -166,36 +175,41 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   Future<void> _decideStudent(PendingStudentItem st, String decision, {String? reason}) async {
     MonsiFeedback.tap();
+    final previous = List<PendingStudentItem>.from(_pendingStudents);
+
+    // Instant optimistic UI update before SMTP email request completes
+    NotificationService.instance.clearNotifications();
+    setState(() {
+      if (decision == 'rejected') {
+        _pendingStudents = _pendingStudents.where((x) => x.id != st.id).toList();
+      } else {
+        _pendingStudents = _pendingStudents
+            .map((x) => x.id == st.id
+                ? PendingStudentItem(
+                    id: x.id,
+                    nim: x.nim,
+                    name: x.name,
+                    email: x.email,
+                    prodi: x.prodi,
+                    angkatan: x.angkatan,
+                    thesisTitle: x.thesisTitle,
+                    approvalStatus: 'awaiting_verification',
+                  )
+                : x)
+            .toList();
+      }
+    });
+
     try {
       final msg = await widget.api.decideStudent(st.id, decision, reason: reason);
       if (!mounted) return;
       MonsiFeedback.success();
-      NotificationService.instance.clearNotifications();
-      setState(() {
-        if (decision == 'rejected') {
-          _pendingStudents = _pendingStudents.where((x) => x.id != st.id).toList();
-        } else {
-          _pendingStudents = _pendingStudents
-              .map((x) => x.id == st.id
-                  ? PendingStudentItem(
-                      id: x.id,
-                      nim: x.nim,
-                      name: x.name,
-                      email: x.email,
-                      prodi: x.prodi,
-                      angkatan: x.angkatan,
-                      thesisTitle: x.thesisTitle,
-                      approvalStatus: 'awaiting_verification',
-                    )
-                  : x)
-              .toList();
-        }
-      });
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
       await _loadAll(silent: true);
     } catch (e) {
       if (!mounted) return;
       MonsiFeedback.error();
+      setState(() => _pendingStudents = previous);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
     }
   }
@@ -257,14 +271,18 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   Future<void> _decideLeave(LeaveItem leave, String decision) async {
     MonsiFeedback.tap();
+    final previous = List<LeaveItem>.from(_leaves);
+
+    // Instant optimistic UI update
+    NotificationService.instance.clearNotifications();
+    setState(() {
+      _leaves = _leaves.where((l) => l.id != leave.id).toList();
+    });
+
     try {
       await widget.api.decideLeave(leave.id, decision);
       if (!mounted) return;
       MonsiFeedback.success();
-      NotificationService.instance.clearNotifications();
-      setState(() {
-        _leaves = _leaves.where((l) => l.id != leave.id).toList();
-      });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(decision == 'approved' ? 'Izin disetujui.' : 'Izin ditolak.'),
@@ -274,6 +292,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     } catch (e) {
       if (!mounted) return;
       MonsiFeedback.error();
+      setState(() => _leaves = previous);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
     }
   }
@@ -990,48 +1009,15 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Rekap Kehadiran & Progres',
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: MonsiColors.ink),
-                        ),
-                        if (rep != null)
-                          Text(
-                            rep.periodText,
-                            style: TextStyle(fontSize: 11, color: MonsiColors.muted),
-                          ),
-                      ],
-                    ),
-                  ),
-                  if (rep != null && rep.rows.isNotEmpty)
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: Size(0, 36),
-                        padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      ),
-                      onPressed: () {
-                        final lines = <String>[
-                          'Laporan MonSI (${rep.rangeLabel}: ${rep.periodText})',
-                          ...rep.rows.map((r) =>
-                              '- ${r.name} (${r.nim}): ${r.presentDays} hari, ${r.totalHours}j, Fokus ${r.avgFocus}%, Progres ${r.progressActual.toStringAsFixed(0)}% (${r.isBehind ? 'Terlambat' : 'Sesuai jadwal'})'),
-                        ];
-                        Clipboard.setData(ClipboardData(text: lines.join('\n')));
-                        MonsiFeedback.success();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Ringkasan laporan disalin ke clipboard.')),
-                        );
-                      },
-                      icon: Icon(Icons.copy, size: 14),
-                      label: Text('Salin', style: TextStyle(fontSize: 12)),
-                    ),
-                ],
+              Text(
+                'Rekap Kehadiran & Progres',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: MonsiColors.ink),
               ),
+              if (rep != null)
+                Text(
+                  rep.periodText,
+                  style: TextStyle(fontSize: 11, color: MonsiColors.muted),
+                ),
               SizedBox(height: 10),
               Wrap(
                 spacing: 6,
@@ -1055,6 +1041,64 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                   );
                 }).toList(),
               ),
+              if (rep != null && rep.rows.isNotEmpty) ...[
+                SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          minimumSize: Size(0, 40),
+                          padding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        ),
+                        onPressed: () async {
+                          MonsiFeedback.tap();
+                          try {
+                            await ReportExportService.printOrSavePdf(
+                              rep,
+                              supervisorName: widget.api.userName,
+                            );
+                          } catch (e) {
+                            if (mounted) {
+                              MonsiFeedback.error();
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('Gagal membuat PDF: $e')),
+                              );
+                            }
+                          }
+                        },
+                        icon: Icon(Icons.picture_as_pdf_outlined, size: 16),
+                        label: Text('Cetak / PDF', style: TextStyle(fontSize: 12)),
+                      ),
+                    ),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: Size(0, 40),
+                          padding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        ),
+                        onPressed: () async {
+                          MonsiFeedback.tap();
+                          try {
+                            await ReportExportService.exportCsv(rep);
+                            MonsiFeedback.success();
+                          } catch (e) {
+                            if (mounted) {
+                              MonsiFeedback.error();
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('Gagal ekspor CSV: $e')),
+                              );
+                            }
+                          }
+                        },
+                        icon: Icon(Icons.table_chart_outlined, size: 16),
+                        label: Text('Ekspor CSV', style: TextStyle(fontSize: 12)),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),

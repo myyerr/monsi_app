@@ -163,7 +163,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
     final st = widget.student;
     return Scaffold(
       appBar: AppBar(
-        title: Text(st.name),
+        title: Text('Detail Mahasiswa'),
         bottom: PreferredSize(
           preferredSize: Size.fromHeight(1),
           child: Container(height: 1, color: MonsiColors.border),
@@ -206,6 +206,16 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            Text(
+                              st.name,
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                                letterSpacing: -0.2,
+                              ),
+                            ),
+                            SizedBox(height: 8),
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
