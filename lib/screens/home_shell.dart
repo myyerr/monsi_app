@@ -573,29 +573,46 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                                       style: TextStyle(fontSize: 11, color: MonsiColors.muted),
                                     )
                                   else
-                                    ...a.domains.map((d) {
-                                      final pill = d.category == 'productive'
-                                          ? StatusPill.teal('produktif')
-                                          : (d.category == 'distraction'
-                                              ? StatusPill.crimson('distraksi')
-                                              : StatusPill.slate('netral'));
-                                      return Padding(
-                                        padding: EdgeInsets.symmetric(vertical: 3),
-                                        child: Row(
-                                          children: [
-                                            Expanded(
-                                              child: Text(
-                                                d.domain,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: MonsiColors.ink),
-                                              ),
+                                    ConstrainedBox(
+                                      constraints: BoxConstraints(maxHeight: 200),
+                                      child: ListView.separated(
+                                        shrinkWrap: true,
+                                        primary: false,
+                                        itemCount: a.domains.length,
+                                        separatorBuilder: (_, __) => Divider(height: 1, color: MonsiColors.borderSoft),
+                                        itemBuilder: (_, di) {
+                                          final d = a.domains[di];
+                                          final pill = d.category == 'productive'
+                                              ? StatusPill.teal('produktif')
+                                              : (d.category == 'distraction'
+                                                  ? StatusPill.crimson('distraksi')
+                                                  : StatusPill.slate('netral'));
+                                          return Padding(
+                                            padding: EdgeInsets.symmetric(vertical: 4),
+                                            child: Row(
+                                              children: [
+                                                SizedBox(
+                                                  width: 36,
+                                                  child: Text(
+                                                    d.lastSeenTime ?? '-',
+                                                    style: TextStyle(fontSize: 10, color: MonsiColors.muted, fontWeight: FontWeight.w600),
+                                                  ),
+                                                ),
+                                                Expanded(
+                                                  child: Text(
+                                                    '${d.domain} (${d.hitCount}x)',
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: MonsiColors.ink),
+                                                  ),
+                                                ),
+                                                SizedBox(width: 4),
+                                                pill,
+                                              ],
                                             ),
-                                            Text('${d.hitCount}x ', style: TextStyle(fontSize: 10, color: MonsiColors.muted)),
-                                            pill,
-                                          ],
-                                        ),
-                                      );
-                                    }),
+                                          );
+                                        },
+                                      ),
+                                    ),
                                   if (matchedStudent != null) ...[
                                     SizedBox(height: 6),
                                     Align(

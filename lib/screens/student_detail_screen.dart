@@ -25,6 +25,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
   String _range = 'month';
   String? _dnsDate;
   String _dnsDateLabel = 'Hari Ini';
+  final ScrollController _dnsScrollCtrl = ScrollController();
   List<AttendanceHistoryItem> _attendances = [];
   List<DnsSummaryItem> _dns = [];
   LineChartDataModel? _lineChart;
@@ -34,6 +35,12 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
     super.initState();
     _dnsDate = widget.initialDnsDate;
     _load();
+  }
+
+  @override
+  void dispose() {
+    _dnsScrollCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -277,7 +284,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                         children: [
                           Expanded(
                             child: Text(
-                              'Aktivitas Domain ($_dnsDateLabel)',
+                              'Aktivitas Domain ($_dnsDateLabel)${_dns.isNotEmpty ? ' • ${_dns.length}' : ''}',
                               style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: MonsiColors.ink),
                             ),
                           ),
@@ -311,27 +318,109 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                           ),
                         )
                       else
-                        SheetBox(
+                        Container(
+                          decoration: BoxDecoration(
+                            color: MonsiColors.surface,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: MonsiColors.border, width: 1.5),
+                          ),
+                          clipBehavior: Clip.antiAlias,
                           child: Column(
-                            children: _dns.take(10).map((d) {
-                              final pill = d.category == 'productive'
-                                  ? StatusPill.teal('produktif')
-                                  : (d.category == 'distraction'
-                                      ? StatusPill.crimson('distraksi')
-                                      : StatusPill.slate('netral'));
-                              return Padding(
-                                padding: EdgeInsets.symmetric(vertical: 5),
+                            children: [
+                              Container(
+                                color: MonsiColors.canvas,
+                                padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                                 child: Row(
                                   children: [
-                                    Expanded(
-                                      child: Text(d.domain, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                                    SizedBox(
+                                      width: 44,
+                                      child: Text(
+                                        'Jam',
+                                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: MonsiColors.muted),
+                                      ),
                                     ),
-                                    Text('${d.hitCount}x  ', style: TextStyle(fontSize: 11, color: MonsiColors.muted)),
-                                    pill,
+                                    Expanded(
+                                      child: Text(
+                                        'Domain (Terbaru)',
+                                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: MonsiColors.muted),
+                                      ),
+                                    ),
+                                    SizedBox(
+                                      width: 72,
+                                      child: Text(
+                                        'Kategori',
+                                        textAlign: TextAlign.right,
+                                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: MonsiColors.muted),
+                                      ),
+                                    ),
                                   ],
                                 ),
-                              );
-                            }).toList(),
+                              ),
+                              Divider(height: 1, color: MonsiColors.borderSoft),
+                              ConstrainedBox(
+                                constraints: BoxConstraints(maxHeight: 320),
+                                child: Scrollbar(
+                                  controller: _dnsScrollCtrl,
+                                  thumbVisibility: _dns.length > 6,
+                                  child: ListView.separated(
+                                    controller: _dnsScrollCtrl,
+                                    shrinkWrap: true,
+                                    itemCount: _dns.length,
+                                    separatorBuilder: (_, __) => Divider(height: 1, color: MonsiColors.borderSoft),
+                                    itemBuilder: (_, idx) {
+                                      final d = _dns[idx];
+                                      final pill = d.category == 'productive'
+                                          ? StatusPill.teal('produktif')
+                                          : (d.category == 'distraction'
+                                              ? StatusPill.crimson('distraksi')
+                                              : StatusPill.slate('netral'));
+                                      return Padding(
+                                        padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                        child: Row(
+                                          crossAxisAlignment: CrossAxisAlignment.center,
+                                          children: [
+                                            SizedBox(
+                                              width: 44,
+                                              child: Text(
+                                                d.lastSeenTime ?? '-',
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: MonsiColors.muted,
+                                                ),
+                                              ),
+                                            ),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    d.domain,
+                                                    maxLines: 2,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                      fontSize: 12,
+                                                      fontWeight: FontWeight.w600,
+                                                      color: MonsiColors.ink,
+                                                    ),
+                                                  ),
+                                                  Text(
+                                                    '${d.hitCount}x akses',
+                                                    style: TextStyle(fontSize: 10, color: MonsiColors.muted),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            SizedBox(width: 8),
+                                            pill,
+                                          ],
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       SizedBox(height: 18),

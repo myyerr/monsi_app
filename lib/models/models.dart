@@ -350,11 +350,13 @@ class DnsSummaryItem {
   final String domain;
   final String category;
   final int hitCount;
+  final String? lastSeenTime;
 
   DnsSummaryItem({
     required this.domain,
     required this.category,
     required this.hitCount,
+    this.lastSeenTime,
   });
 
   factory DnsSummaryItem.fromJson(Map<String, dynamic> json) {
@@ -362,6 +364,7 @@ class DnsSummaryItem {
       domain: (json['domain'] ?? '').toString(),
       category: (json['category'] ?? 'neutral').toString(),
       hitCount: (json['hit_count'] as num?)?.toInt() ?? 0,
+      lastSeenTime: json['last_seen_time']?.toString(),
     );
   }
 }
