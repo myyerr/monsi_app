@@ -73,8 +73,8 @@ class ReportExportService {
                       r.stageLabel,
                       '${r.presentDays} hr',
                       '${r.fullDays} hr',
-                      '${r.totalHours} j',
-                      r.totalHours > 0 ? '${r.avgFocus}%' : '-',
+                      r.durationLabel,
+                      r.hasActivity ? '${r.avgFocus}%' : '-',
                       '${r.progressActual.toStringAsFixed(0)}%',
                       r.isBehind ? 'Terlambat' : 'Sesuai jadwal',
                     ])

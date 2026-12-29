@@ -40,35 +40,51 @@ class DashboardSummary {
 }
 
 class LabCalendarAttendee {
+  final int studentId;
   final String name;
   final String nim;
+  final int minutes;
   final String duration;
   final String? timeIn;
   final String? timeOut;
   final int focus;
+  final String status;
+  final List<DnsSummaryItem> domains;
 
   LabCalendarAttendee({
+    required this.studentId,
     required this.name,
     required this.nim,
+    required this.minutes,
     required this.duration,
     this.timeIn,
     this.timeOut,
     required this.focus,
+    required this.status,
+    required this.domains,
   });
 
   factory LabCalendarAttendee.fromJson(Map<String, dynamic> json) {
+    final rawDom = (json['domains'] as List<dynamic>?) ?? [];
     return LabCalendarAttendee(
+      studentId: (json['student_id'] as num?)?.toInt() ?? 0,
       name: (json['name'] ?? '-').toString(),
       nim: (json['nim'] ?? '-').toString(),
+      minutes: (json['minutes'] as num?)?.toInt() ?? 0,
       duration: (json['duration'] ?? '0m').toString(),
       timeIn: json['in']?.toString(),
       timeOut: json['out']?.toString(),
       focus: (json['focus'] as num?)?.toInt() ?? 100,
+      status: (json['status'] ?? 'kurang_jam').toString(),
+      domains: rawDom
+          .map((e) => DnsSummaryItem.fromJson(e as Map<String, dynamic>))
+          .toList(),
     );
   }
 }
 
 class LabCalendarCell {
+  final String date;
   final String dateLabel;
   final int day;
   final int count;
@@ -78,6 +94,7 @@ class LabCalendarCell {
   final List<LabCalendarAttendee> attendees;
 
   LabCalendarCell({
+    required this.date,
     required this.dateLabel,
     required this.day,
     required this.count,
@@ -90,6 +107,7 @@ class LabCalendarCell {
   factory LabCalendarCell.fromJson(Map<String, dynamic> json) {
     final rawAtt = (json['attendees'] as List<dynamic>?) ?? [];
     return LabCalendarCell(
+      date: (json['date'] ?? '').toString(),
       dateLabel: (json['date_label'] ?? json['date'] ?? '').toString(),
       day: (json['day'] as num?)?.toInt() ?? 0,
       count: (json['count'] as num?)?.toInt() ?? 0,
@@ -516,6 +534,7 @@ class ReportRowItem {
   final String stageLabel;
   final int presentDays;
   final int fullDays;
+  final int totalMinutes;
   final double totalHours;
   final int avgFocus;
   final double progressActual;
@@ -530,6 +549,7 @@ class ReportRowItem {
     required this.stageLabel,
     required this.presentDays,
     required this.fullDays,
+    required this.totalMinutes,
     required this.totalHours,
     required this.avgFocus,
     required this.progressActual,
@@ -537,7 +557,17 @@ class ReportRowItem {
     required this.isBehind,
   });
 
+  bool get hasActivity => totalMinutes > 0 || totalHours > 0 || presentDays > 0;
+
+  String get durationLabel {
+    if (totalHours > 0) return '${totalHours}j';
+    if (totalMinutes > 0) return '${totalMinutes}m';
+    return '0j';
+  }
+
   factory ReportRowItem.fromJson(Map<String, dynamic> json) {
+    final hours = (json['total_hours'] as num?)?.toDouble() ?? 0;
+    final mins = (json['total_minutes'] as num?)?.toInt() ?? (hours * 60).round();
     return ReportRowItem(
       id: (json['id'] as num?)?.toInt() ?? 0,
       nim: (json['nim'] ?? '').toString(),
@@ -546,7 +576,8 @@ class ReportRowItem {
       stageLabel: (json['stage_label'] ?? '').toString(),
       presentDays: (json['present_days'] as num?)?.toInt() ?? 0,
       fullDays: (json['full_days'] as num?)?.toInt() ?? 0,
-      totalHours: (json['total_hours'] as num?)?.toDouble() ?? 0,
+      totalMinutes: mins,
+      totalHours: hours,
       avgFocus: (json['avg_focus'] as num?)?.toInt() ?? 0,
       progressActual: (json['progress_actual'] as num?)?.toDouble() ?? 0,
       progressExpected: (json['progress_expected'] as num?)?.toDouble() ?? 0,

@@ -6,11 +6,13 @@ import '../theme.dart';
 class StudentDetailScreen extends StatefulWidget {
   final ApiService api;
   final StudentItem student;
+  final String? initialDnsDate;
 
   const StudentDetailScreen({
     super.key,
     required this.api,
     required this.student,
+    this.initialDnsDate,
   });
 
   @override
@@ -21,6 +23,8 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
   bool _loading = true;
   String? _error;
   String _range = 'month';
+  String? _dnsDate;
+  String _dnsDateLabel = 'Hari Ini';
   List<AttendanceHistoryItem> _attendances = [];
   List<DnsSummaryItem> _dns = [];
   LineChartDataModel? _lineChart;
@@ -28,6 +32,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
   @override
   void initState() {
     super.initState();
+    _dnsDate = widget.initialDnsDate;
     _load();
   }
 
@@ -38,12 +43,17 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
     });
 
     try {
-      final res = await widget.api.fetchStudentHistory(widget.student.id, range: _range);
+      final res = await widget.api.fetchStudentHistory(
+        widget.student.id,
+        range: _range,
+        dnsDate: _dnsDate,
+      );
       if (!mounted) return;
       setState(() {
         _attendances = res.attendances;
         _dns = res.dns;
         _lineChart = res.lineChart;
+        _dnsDateLabel = res.dnsDateLabel;
       });
     } catch (e) {
       if (!mounted) return;
@@ -53,6 +63,24 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
         setState(() => _loading = false);
       }
     }
+  }
+
+  Future<void> _pickDnsDate() async {
+    final now = DateTime.now();
+    final initial = (_dnsDate != null && _dnsDate!.isNotEmpty)
+        ? (DateTime.tryParse(_dnsDate!) ?? now)
+        : now;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial.isAfter(now) ? now : initial,
+      firstDate: now.subtract(Duration(days: 180)),
+      lastDate: now,
+    );
+    if (picked == null || !mounted) return;
+    final formatted =
+        '${picked.year.toString().padLeft(4, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+    setState(() => _dnsDate = formatted);
+    await _load();
   }
 
   Future<void> _changeRange(String range) async {
@@ -245,15 +273,40 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                         _buildLineChartCard(_lineChart!),
                       ],
                       SizedBox(height: 18),
-                      Text(
-                        'Aktivitas Domain (7 Hari Terakhir)',
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: MonsiColors.ink),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Aktivitas Domain ($_dnsDateLabel)',
+                              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: MonsiColors.ink),
+                            ),
+                          ),
+                          if (_dnsDateLabel != 'Hari Ini')
+                            TextButton(
+                              style: TextButton.styleFrom(
+                                padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                minimumSize: Size(0, 30),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              onPressed: () {
+                                setState(() => _dnsDate = null);
+                                _load();
+                              },
+                              child: Text('Hari ini', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                            ),
+                          IconButton(
+                            icon: Icon(Icons.calendar_today_outlined, size: 18),
+                            tooltip: 'Pilih tanggal aktivitas domain',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: _pickDnsDate,
+                          ),
+                        ],
                       ),
                       SizedBox(height: 8),
                       if (_dns.isEmpty)
                         SheetBox(
                           child: Text(
-                            'Belum ada ringkasan log DNS dari AdGuard Home.',
+                            'Belum ada aktivitas domain tercatat pada tanggal ini.',
                             style: TextStyle(fontSize: 12, color: MonsiColors.muted),
                           ),
                         )

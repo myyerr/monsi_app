@@ -194,10 +194,16 @@ class ApiService {
     return data['message']?.toString() ?? 'Status pendaftaran diperbarui.';
   }
 
-  Future<({List<AttendanceHistoryItem> attendances, List<DnsSummaryItem> dns, LineChartDataModel? lineChart})>
-      fetchStudentHistory(int studentId, {String range = 'month'}) async {
+  Future<({
+    List<AttendanceHistoryItem> attendances,
+    List<DnsSummaryItem> dns,
+    LineChartDataModel? lineChart,
+    String dnsDate,
+    String dnsDateLabel,
+  })> fetchStudentHistory(int studentId, {String range = 'month', String? dnsDate}) async {
+    final dateQuery = (dnsDate != null && dnsDate.isNotEmpty) ? '&dns_date=$dnsDate' : '';
     final res = await http
-        .get(_uri('/dosen/students/$studentId/history?range=$range'), headers: _headers())
+        .get(_uri('/dosen/students/$studentId/history?range=$range$dateQuery'), headers: _headers())
         .timeout(Duration(seconds: 12));
     final data = await _decodeResponse(res);
     final attRaw = (data['attendances'] as List<dynamic>?) ?? [];
@@ -208,6 +214,8 @@ class ApiService {
       attendances: attRaw.map((e) => AttendanceHistoryItem.fromJson(e as Map<String, dynamic>)).toList(),
       dns: dnsRaw.map((e) => DnsSummaryItem.fromJson(e as Map<String, dynamic>)).toList(),
       lineChart: chartRaw is Map<String, dynamic> ? LineChartDataModel.fromJson(chartRaw) : null,
+      dnsDate: (data['dns_date'] ?? '').toString(),
+      dnsDateLabel: (data['dns_date_label'] ?? 'Hari Ini').toString(),
     );
   }
 

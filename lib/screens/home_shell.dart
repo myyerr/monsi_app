@@ -315,10 +315,14 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     );
   }
 
-  void _openStudent(StudentItem student) {
+  void _openStudent(StudentItem student, {String? initialDnsDate}) {
     MonsiFeedback.tap();
     Navigator.of(context).push(
-      _slideRoute(StudentDetailScreen(api: widget.api, student: student)),
+      _slideRoute(StudentDetailScreen(
+        api: widget.api,
+        student: student,
+        initialDnsDate: initialDnsDate,
+      )),
     );
   }
 
@@ -482,7 +486,24 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(cell.dateLabel, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+        backgroundColor: MonsiColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: MonsiColors.border, width: 1.5),
+        ),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(cell.dateLabel, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: MonsiColors.ink)),
+            SizedBox(height: 2),
+            Text(
+              cell.attendees.isEmpty
+                  ? 'Belum ada mahasiswa hadir'
+                  : 'Ketuk nama mahasiswa untuk melihat domain yang diakses',
+              style: TextStyle(fontSize: 11, color: MonsiColors.muted, fontWeight: FontWeight.w400),
+            ),
+          ],
+        ),
         content: SizedBox(
           width: double.maxFinite,
           child: cell.attendees.isEmpty
@@ -493,36 +514,111 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                   separatorBuilder: (_, __) => SizedBox(height: 8),
                   itemBuilder: (_, i) {
                     final a = cell.attendees[i];
-                    final clock = (a.timeIn != null && a.timeOut != null) ? '${a.timeIn}–${a.timeOut}' : (a.timeIn ?? '');
+                    final clock = (a.timeIn != null && a.timeOut != null) ? '${a.timeIn} - ${a.timeOut}' : (a.timeIn ?? '');
+                    StudentItem? foundStudent;
+                    for (final s in _students) {
+                      if (s.id == a.studentId || s.nim == a.nim) {
+                        foundStudent = s;
+                        break;
+                      }
+                    }
+                    final matchedStudent = foundStudent;
                     return Container(
-                      padding: EdgeInsets.all(10),
                       decoration: BoxDecoration(
                         color: MonsiColors.canvas,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: MonsiColors.border),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: MonsiColors.borderSoft),
                       ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(a.name, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: MonsiColors.ink)),
-                                Text(
-                                  '${a.nim}${clock.isNotEmpty ? ' • $clock' : ''}',
-                                  style: TextStyle(fontSize: 11, color: MonsiColors.muted),
-                                ),
-                              ],
-                            ),
+                      child: Theme(
+                        data: Theme.of(ctx).copyWith(dividerColor: Colors.transparent),
+                        child: ExpansionTile(
+                          tilePadding: EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                          childrenPadding: EdgeInsets.fromLTRB(10, 0, 10, 10),
+                          title: Text(a.name, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: MonsiColors.ink)),
+                          subtitle: Text(
+                            '${a.nim}${clock.isNotEmpty ? ' • $clock' : ''} • ${a.domains.length} domain',
+                            style: TextStyle(fontSize: 11, color: MonsiColors.muted),
                           ),
-                          Column(
+                          trailing: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
                               Text(a.duration, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: MonsiColors.ink)),
-                              Text('Fokus ${a.focus}%', style: TextStyle(fontSize: 10, color: MonsiColors.teal)),
+                              Text(
+                                a.minutes > 0 ? 'Fokus ${a.focus}%' : a.status,
+                                style: TextStyle(fontSize: 10, color: MonsiColors.teal, fontWeight: FontWeight.w600),
+                              ),
                             ],
                           ),
-                        ],
+                          children: [
+                            Container(
+                              width: double.infinity,
+                              padding: EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: MonsiColors.borderSoft),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Aktivitas Domain Harian',
+                                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: MonsiColors.muted),
+                                  ),
+                                  SizedBox(height: 6),
+                                  if (a.domains.isEmpty)
+                                    Text(
+                                      'Belum ada domain tercatat pada tanggal ini.',
+                                      style: TextStyle(fontSize: 11, color: MonsiColors.muted),
+                                    )
+                                  else
+                                    ...a.domains.map((d) {
+                                      final pill = d.category == 'productive'
+                                          ? StatusPill.teal('produktif')
+                                          : (d.category == 'distraction'
+                                              ? StatusPill.crimson('distraksi')
+                                              : StatusPill.slate('netral'));
+                                      return Padding(
+                                        padding: EdgeInsets.symmetric(vertical: 3),
+                                        child: Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                d.domain,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: MonsiColors.ink),
+                                              ),
+                                            ),
+                                            Text('${d.hitCount}x ', style: TextStyle(fontSize: 10, color: MonsiColors.muted)),
+                                            pill,
+                                          ],
+                                        ),
+                                      );
+                                    }),
+                                  if (matchedStudent != null) ...[
+                                    SizedBox(height: 6),
+                                    Align(
+                                      alignment: Alignment.centerRight,
+                                      child: TextButton(
+                                        style: TextButton.styleFrom(
+                                          padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                          minimumSize: Size(0, 28),
+                                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                        ),
+                                        onPressed: () {
+                                          Navigator.pop(ctx);
+                                          _openStudent(matchedStudent, initialDnsDate: cell.date);
+                                        },
+                                        child: Text('Buka detail mahasiswa', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     );
                   },
@@ -552,7 +648,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                       style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: MonsiColors.ink),
                     ),
                     Text(
-                      'Total ${cal.totalStudentDays} kunjungan bulan ini',
+                      'Total ${cal.totalStudentDays} kunjungan • Ketuk tanggal & nama',
                       style: TextStyle(fontSize: 11, color: MonsiColors.muted),
                     ),
                   ],
@@ -1153,8 +1249,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text('Hadir: ${r.presentDays}h (${r.totalHours}j)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: MonsiColors.ink)),
-                          Text('Fokus: ${r.totalHours > 0 ? '${r.avgFocus}%' : '-'}', style: TextStyle(fontSize: 12, color: MonsiColors.muted)),
+                          Text('Hadir: ${r.presentDays}h (${r.durationLabel})', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: MonsiColors.ink)),
+                          Text('Fokus: ${r.hasActivity ? '${r.avgFocus}%' : '-'}', style: TextStyle(fontSize: 12, color: MonsiColors.muted)),
                           Text('Skripsi: ${r.progressActual.toStringAsFixed(0)}%', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: MonsiColors.teal)),
                         ],
                       ),
