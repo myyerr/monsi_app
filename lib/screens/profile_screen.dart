@@ -22,6 +22,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   DosenProfile? _profile;
   bool _loading = true;
   bool _savingPass = false;
+  bool _obscureCurrent = true;
+  bool _obscureNew = true;
+  bool _obscureConfirm = true;
 
   final _currentCtrl = TextEditingController();
   final _newCtrl = TextEditingController();
@@ -205,20 +208,41 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       SizedBox(height: 12),
                       TextField(
                         controller: _currentCtrl,
-                        obscureText: true,
-                        decoration: InputDecoration(hintText: 'Password lama'),
+                        obscureText: _obscureCurrent,
+                        decoration: InputDecoration(
+                          hintText: 'Password lama',
+                          suffixIcon: IconButton(
+                            icon: Icon(_obscureCurrent ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 20),
+                            tooltip: _obscureCurrent ? 'Tampilkan password' : 'Sembunyikan password',
+                            onPressed: () => setState(() => _obscureCurrent = !_obscureCurrent),
+                          ),
+                        ),
                       ),
                       SizedBox(height: 10),
                       TextField(
                         controller: _newCtrl,
-                        obscureText: true,
-                        decoration: InputDecoration(hintText: 'Password baru (min 6 karakter)'),
+                        obscureText: _obscureNew,
+                        decoration: InputDecoration(
+                          hintText: 'Password baru (min 6 karakter)',
+                          suffixIcon: IconButton(
+                            icon: Icon(_obscureNew ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 20),
+                            tooltip: _obscureNew ? 'Tampilkan password' : 'Sembunyikan password',
+                            onPressed: () => setState(() => _obscureNew = !_obscureNew),
+                          ),
+                        ),
                       ),
                       SizedBox(height: 10),
                       TextField(
                         controller: _confirmCtrl,
-                        obscureText: true,
-                        decoration: InputDecoration(hintText: 'Ulangi password baru'),
+                        obscureText: _obscureConfirm,
+                        decoration: InputDecoration(
+                          hintText: 'Ulangi password baru',
+                          suffixIcon: IconButton(
+                            icon: Icon(_obscureConfirm ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 20),
+                            tooltip: _obscureConfirm ? 'Tampilkan password' : 'Sembunyikan password',
+                            onPressed: () => setState(() => _obscureConfirm = !_obscureConfirm),
+                          ),
+                        ),
                       ),
                       SizedBox(height: 14),
                       FilledButton(

@@ -20,6 +20,7 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  bool _obscurePassword = true;
   bool _loading = false;
   String? _error;
 
@@ -167,12 +168,19 @@ class _LoginScreenState extends State<LoginScreen> {
                           SizedBox(height: 6),
                           TextField(
                             controller: _passwordController,
-                            obscureText: true,
+                            obscureText: _obscurePassword,
                             textInputAction: TextInputAction.done,
                             onSubmitted: (_) {
                               if (!_loading) _submit();
                             },
-                            decoration: InputDecoration(hintText: 'Masukkan password'),
+                            decoration: InputDecoration(
+                              hintText: 'Masukkan password',
+                              suffixIcon: IconButton(
+                                icon: Icon(_obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 20),
+                                tooltip: _obscurePassword ? 'Tampilkan password' : 'Sembunyikan password',
+                                onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                              ),
+                            ),
                           ),
                           SizedBox(height: 20),
                           FilledButton(

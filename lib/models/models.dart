@@ -351,12 +351,14 @@ class DnsSummaryItem {
   final String category;
   final int hitCount;
   final String? lastSeenTime;
+  final bool isPrimary;
 
   DnsSummaryItem({
     required this.domain,
     required this.category,
     required this.hitCount,
     this.lastSeenTime,
+    this.isPrimary = true,
   });
 
   factory DnsSummaryItem.fromJson(Map<String, dynamic> json) {
@@ -365,6 +367,7 @@ class DnsSummaryItem {
       category: (json['category'] ?? 'neutral').toString(),
       hitCount: (json['hit_count'] as num?)?.toInt() ?? 0,
       lastSeenTime: json['last_seen_time']?.toString(),
+      isPrimary: json['is_primary'] != false,
     );
   }
 }
