@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
+import '../services/notification_service.dart';
 import '../theme.dart';
 
 class StudentDetailScreen extends StatefulWidget {
@@ -26,6 +27,10 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
   String? _dnsDate;
   String _dnsDateLabel = 'Hari Ini';
   bool _dnsPrimaryOnly = true;
+  bool _updatingStage = false;
+  String _currentStageLabel = '';
+  double _progressActual = 0;
+  List<ThesisStageItem> _stages = [];
   final ScrollController _dnsScrollCtrl = ScrollController();
   List<AttendanceHistoryItem> _attendances = [];
   List<DnsSummaryItem> _dns = [];
@@ -35,6 +40,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
   void initState() {
     super.initState();
     _dnsDate = widget.initialDnsDate;
+    _currentStageLabel = widget.student.stageLabel;
     _load();
   }
 
@@ -62,6 +68,9 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
         _dns = res.dns;
         _lineChart = res.lineChart;
         _dnsDateLabel = res.dnsDateLabel;
+        if (res.stageLabel.isNotEmpty) _currentStageLabel = res.stageLabel;
+        _progressActual = res.progressActual;
+        _stages = res.stages;
       });
     } catch (e) {
       if (!mounted) return;
@@ -89,6 +98,56 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
         '${picked.year.toString().padLeft(4, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
     setState(() => _dnsDate = formatted);
     await _load();
+  }
+
+  Future<void> _selectStage(ThesisStageItem target) async {
+    if (_updatingStage || target.isCurrent) return;
+    MonsiFeedback.tap();
+    final previousStages = List<ThesisStageItem>.from(_stages);
+    final previousLabel = _currentStageLabel;
+    final previousPct = _progressActual;
+    final targetIdx = _stages.indexWhere((s) => s.key == target.key);
+
+    // Instant optimistic update
+    setState(() {
+      _updatingStage = true;
+      _currentStageLabel = target.label;
+      if (targetIdx >= 0) {
+        _progressActual = (targetIdx + 1) * 20.0;
+        _stages = [
+          for (var i = 0; i < _stages.length; i++)
+            ThesisStageItem(
+              key: _stages[i].key,
+              label: _stages[i].label,
+              isReached: i <= targetIdx,
+              isCurrent: i == targetIdx,
+            ),
+        ];
+      }
+    });
+
+    try {
+      final res = await widget.api.updateStudentStage(widget.student.id, target.key);
+      if (!mounted) return;
+      MonsiFeedback.success();
+      setState(() {
+        _currentStageLabel = res.stageLabel;
+        _progressActual = res.progressActual;
+        _stages = res.stages;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(res.message)));
+    } catch (e) {
+      if (!mounted) return;
+      MonsiFeedback.error();
+      setState(() {
+        _stages = previousStages;
+        _currentStageLabel = previousLabel;
+        _progressActual = previousPct;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+    } finally {
+      if (mounted) setState(() => _updatingStage = false);
+    }
   }
 
   Future<void> _changeRange(String range) async {
@@ -263,7 +322,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                                     borderRadius: BorderRadius.circular(999),
                                   ),
                                   child: Text(
-                                    st.stageLabel,
+                                    _currentStageLabel.isNotEmpty ? _currentStageLabel : st.stageLabel,
                                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white),
                                   ),
                                 ),
@@ -276,6 +335,61 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                           ],
                         ),
                       ),
+                      if (_stages.isNotEmpty) ...[
+                        SizedBox(height: 14),
+                        SheetBox(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    'Tahap Skripsi',
+                                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: MonsiColors.ink),
+                                  ),
+                                  StatusPill.teal('${_progressActual.toStringAsFixed(0)}%'),
+                                ],
+                              ),
+                              SizedBox(height: 2),
+                              Text(
+                                'Ketuk tahap untuk memperbarui progres mahasiswa',
+                                style: TextStyle(fontSize: 11, color: MonsiColors.muted),
+                              ),
+                              SizedBox(height: 10),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: [
+                                  for (var i = 0; i < _stages.length; i++)
+                                    ChoiceChip(
+                                      label: Text(
+                                        '${i + 1}. ${_stages[i].label}',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: _stages[i].isCurrent || _stages[i].isReached
+                                              ? MonsiColors.ink
+                                              : MonsiColors.muted,
+                                        ),
+                                      ),
+                                      selected: _stages[i].isCurrent,
+                                      selectedColor: MonsiColors.primary,
+                                      backgroundColor: _stages[i].isReached ? MonsiColors.tealSoft : MonsiColors.canvas,
+                                      side: BorderSide(
+                                        color: _stages[i].isCurrent
+                                            ? MonsiColors.border
+                                            : (_stages[i].isReached ? MonsiColors.teal : MonsiColors.borderSoft),
+                                      ),
+                                      visualDensity: VisualDensity.compact,
+                                      onSelected: _updatingStage ? null : (_) => _selectStage(_stages[i]),
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                       if (_lineChart != null) ...[
                         SizedBox(height: 14),
                         _buildLineChartCard(_lineChart!),

@@ -200,6 +200,9 @@ class ApiService {
     LineChartDataModel? lineChart,
     String dnsDate,
     String dnsDateLabel,
+    String stageLabel,
+    double progressActual,
+    List<ThesisStageItem> stages,
   })> fetchStudentHistory(int studentId, {String range = 'month', String? dnsDate}) async {
     final dateQuery = (dnsDate != null && dnsDate.isNotEmpty) ? '&dns_date=$dnsDate' : '';
     final res = await http
@@ -208,6 +211,8 @@ class ApiService {
     final data = await _decodeResponse(res);
     final attRaw = (data['attendances'] as List<dynamic>?) ?? [];
     final dnsRaw = (data['dns_summary'] as List<dynamic>?) ?? [];
+    final stagesRaw = (data['stages'] as List<dynamic>?) ?? [];
+    final studentMap = (data['student'] as Map<String, dynamic>?) ?? {};
     final chartRaw = data['line_chart'];
 
     return (
@@ -216,6 +221,30 @@ class ApiService {
       lineChart: chartRaw is Map<String, dynamic> ? LineChartDataModel.fromJson(chartRaw) : null,
       dnsDate: (data['dns_date'] ?? '').toString(),
       dnsDateLabel: (data['dns_date_label'] ?? 'Hari Ini').toString(),
+      stageLabel: (studentMap['stage_label'] ?? '').toString(),
+      progressActual: (studentMap['progress_actual'] as num?)?.toDouble() ?? 0,
+      stages: stagesRaw.map((e) => ThesisStageItem.fromJson(e as Map<String, dynamic>)).toList(),
+    );
+  }
+
+  Future<({String message, String stageLabel, double progressActual, List<ThesisStageItem> stages})> updateStudentStage(
+    int studentId,
+    String stageKey,
+  ) async {
+    final res = await http
+        .post(
+          _uri('/dosen/students/$studentId/stage'),
+          headers: _headers(),
+          body: jsonEncode({'current_stage': stageKey}),
+        )
+        .timeout(Duration(seconds: 12));
+    final data = await _decodeResponse(res);
+    final stagesRaw = (data['stages'] as List<dynamic>?) ?? [];
+    return (
+      message: (data['message'] ?? 'Tahap skripsi diperbarui.').toString(),
+      stageLabel: (data['stage_label'] ?? '').toString(),
+      progressActual: (data['progress_actual'] as num?)?.toDouble() ?? 0,
+      stages: stagesRaw.map((e) => ThesisStageItem.fromJson(e as Map<String, dynamic>)).toList(),
     );
   }
 

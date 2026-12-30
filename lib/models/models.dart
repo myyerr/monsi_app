@@ -346,6 +346,29 @@ class SupervisorNoteItem {
   }
 }
 
+class ThesisStageItem {
+  final String key;
+  final String label;
+  final bool isReached;
+  final bool isCurrent;
+
+  ThesisStageItem({
+    required this.key,
+    required this.label,
+    required this.isReached,
+    required this.isCurrent,
+  });
+
+  factory ThesisStageItem.fromJson(Map<String, dynamic> json) {
+    return ThesisStageItem(
+      key: (json['key'] ?? '').toString(),
+      label: (json['label'] ?? '').toString(),
+      isReached: json['is_reached'] == true,
+      isCurrent: json['is_current'] == true,
+    );
+  }
+}
+
 class DnsSummaryItem {
   final String domain;
   final String category;
