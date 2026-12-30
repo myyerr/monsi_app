@@ -199,7 +199,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
           ),
           title: Text('Konfirmasi Status Lulus', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
           content: Text(
-            'Jika status ${widget.student.name} diubah ke Lulus, mahasiswa ini akan otomatis dihapus dari daftar bimbingan aktif Anda dan akses Wi-Fi lab dinonaktifkan.\n\nSeluruh data dan riwayat tetap tersimpan dan masih dapat dilihat oleh Admin serta di menu Laporan.',
+            'Jika status ${widget.student.name} diubah ke Lulus, mahasiswa ini akan otomatis dihapus dari daftar bimbingan dan laporan Anda serta akses Wi-Fi lab dinonaktifkan.\n\nSeluruh data dan riwayat tetap tersimpan dan masih dapat dilihat di web Admin.',
             style: TextStyle(fontSize: 13, color: MonsiColors.muted, height: 1.4),
           ),
           actions: [
