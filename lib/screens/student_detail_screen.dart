@@ -28,6 +28,10 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
   String _dnsDateLabel = 'Hari Ini';
   bool _dnsPrimaryOnly = true;
   bool _updatingStage = false;
+  bool _openStage = false;
+  bool _openChart = false;
+  bool _openHistory = false;
+  bool _openDns = false;
   String _currentStageLabel = '';
   double _progressActual = 0;
   List<ThesisStageItem> _stages = [];
@@ -40,6 +44,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
   void initState() {
     super.initState();
     _dnsDate = widget.initialDnsDate;
+    _openDns = widget.initialDnsDate != null && widget.initialDnsDate!.isNotEmpty;
     _currentStageLabel = widget.student.stageLabel;
     _load();
   }
@@ -194,62 +199,204 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
     }
   }
 
-  Widget _buildLineChartCard(LineChartDataModel chart) {
+  Widget _buildCollapsibleCard({
+    required String title,
+    required String subtitle,
+    Widget? badge,
+    required bool expanded,
+    required VoidCallback onToggle,
+    required Widget child,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: MonsiColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: MonsiColors.border, width: 1.5),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            onTap: () {
+              MonsiFeedback.tap();
+              onToggle();
+            },
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: MonsiColors.ink),
+                        ),
+                        SizedBox(height: 2),
+                        Text(
+                          subtitle,
+                          style: TextStyle(fontSize: 11, color: MonsiColors.muted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (badge != null) ...[
+                    badge,
+                    SizedBox(width: 6),
+                  ],
+                  AnimatedRotation(
+                    turns: expanded ? 0.5 : 0.0,
+                    duration: Duration(milliseconds: 180),
+                    child: Icon(Icons.keyboard_arrow_down, size: 20, color: MonsiColors.muted),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (expanded) ...[
+            Divider(height: 1, color: MonsiColors.borderSoft),
+            Padding(
+              padding: EdgeInsets.all(14),
+              child: child,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTodayTargetCard(StudentItem st) {
+    final now = DateTime.now();
+    final todayKey =
+        '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    AttendanceHistoryItem? foundToday;
+    for (final a in _attendances) {
+      if (a.date == todayKey) {
+        foundToday = a;
+        break;
+      }
+    }
+    final todayAtt = foundToday;
+    final goalText = (todayAtt?.dailyGoal?.trim().isNotEmpty == true)
+        ? todayAtt!.dailyGoal!.trim()
+        : (st.dailyGoal?.trim().isNotEmpty == true ? st.dailyGoal!.trim() : null);
+    final logbookText = todayAtt?.logbookSummary?.trim().isNotEmpty == true ? todayAtt!.logbookSummary!.trim() : null;
+    final mins = todayAtt?.totalPresenceMinutes ?? st.todayMinutes;
+    final focus = todayAtt != null ? todayAtt.focusScore : st.focusScore;
+
+    return SheetBox(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Target & Progres Hari Ini',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: MonsiColors.ink),
+              ),
+              mins > 0
+                  ? StatusPill.teal('${formatMinutes(mins)} • Fokus $focus%')
+                  : StatusPill.slate('Belum hadir'),
+            ],
+          ),
+          SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            padding: EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: MonsiColors.canvas,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: MonsiColors.borderSoft),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Target hari ini', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: MonsiColors.muted)),
+                SizedBox(height: 3),
+                Text(
+                  goalText ?? 'Mahasiswa belum mengisi target hari ini.',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: goalText != null ? FontWeight.w700 : FontWeight.w500,
+                    color: goalText != null ? MonsiColors.ink : MonsiColors.muted,
+                  ),
+                ),
+                if (logbookText != null) ...[
+                  SizedBox(height: 8),
+                  Text('Catatan logbook', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: MonsiColors.muted)),
+                  SizedBox(height: 2),
+                  Text(logbookText, style: TextStyle(fontSize: 12, color: MonsiColors.ink)),
+                ],
+              ],
+            ),
+          ),
+          if (todayAtt != null) ...[
+            SizedBox(height: 6),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                style: TextButton.styleFrom(
+                  padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  minimumSize: Size(0, 30),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                onPressed: () => _showAddNoteDialog(todayAtt),
+                child: Text('Beri catatan hari ini', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLineChartContent(LineChartDataModel chart) {
     const ranges = [
       ('week', 'Minggu ini'),
       ('month', 'Bulan ini'),
       ('90d', '3 Bulan'),
     ];
-    return SheetBox(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Grafik Kehadiran (${chart.rangeLabel})',
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: MonsiColors.ink),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 6,
+          children: ranges.map((r) {
+            final active = _range == r.$1;
+            return ChoiceChip(
+              label: Text(r.$2, style: TextStyle(fontSize: 11, color: active ? Colors.white : MonsiColors.ink)),
+              selected: active,
+              selectedColor: MonsiColors.teal,
+              backgroundColor: MonsiColors.canvas,
+              visualDensity: VisualDensity.compact,
+              onSelected: (_) => _changeRange(r.$1),
+            );
+          }).toList(),
+        ),
+        SizedBox(height: 12),
+        SizedBox(
+          height: 140,
+          width: double.infinity,
+          child: CustomPaint(
+            painter: _HoursLinePainter(chart: chart),
           ),
-          SizedBox(height: 2),
-          Text(
-            'Total ${chart.totalHours} jam • Puncak ${chart.maxHours} jam',
-            style: TextStyle(fontSize: 11, color: MonsiColors.muted),
+        ),
+        if (chart.points.isNotEmpty) ...[
+          SizedBox(height: 4),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(chart.points.first.label, style: TextStyle(fontSize: 10, color: MonsiColors.muted)),
+              if (chart.points.length > 2)
+                Text(chart.points[chart.points.length ~/ 2].label, style: TextStyle(fontSize: 10, color: MonsiColors.muted)),
+              Text(chart.points.last.label, style: TextStyle(fontSize: 10, color: MonsiColors.muted)),
+            ],
           ),
-          SizedBox(height: 10),
-          Wrap(
-            spacing: 6,
-            children: ranges.map((r) {
-              final active = _range == r.$1;
-              return ChoiceChip(
-                label: Text(r.$2, style: TextStyle(fontSize: 11, color: active ? Colors.white : MonsiColors.ink)),
-                selected: active,
-                selectedColor: MonsiColors.teal,
-                backgroundColor: MonsiColors.canvas,
-                visualDensity: VisualDensity.compact,
-                onSelected: (_) => _changeRange(r.$1),
-              );
-            }).toList(),
-          ),
-          SizedBox(height: 12),
-          SizedBox(
-            height: 140,
-            width: double.infinity,
-            child: CustomPaint(
-              painter: _HoursLinePainter(chart: chart),
-            ),
-          ),
-          if (chart.points.isNotEmpty) ...[
-            SizedBox(height: 4),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(chart.points.first.label, style: TextStyle(fontSize: 10, color: MonsiColors.muted)),
-                if (chart.points.length > 2)
-                  Text(chart.points[chart.points.length ~/ 2].label, style: TextStyle(fontSize: 10, color: MonsiColors.muted)),
-                Text(chart.points.last.label, style: TextStyle(fontSize: 10, color: MonsiColors.muted)),
-              ],
-            ),
-          ],
         ],
-      ),
+      ],
     );
   }
 
@@ -335,23 +482,19 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                           ],
                         ),
                       ),
+                      SizedBox(height: 12),
+                      _buildTodayTargetCard(st),
                       if (_stages.isNotEmpty) ...[
-                        SizedBox(height: 14),
-                        SheetBox(
+                        SizedBox(height: 12),
+                        _buildCollapsibleCard(
+                          title: 'Tahap Skripsi',
+                          subtitle: _currentStageLabel.isNotEmpty ? _currentStageLabel : st.stageLabel,
+                          badge: StatusPill.teal('${_progressActual.toStringAsFixed(0)}%'),
+                          expanded: _openStage,
+                          onToggle: () => setState(() => _openStage = !_openStage),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    'Tahap Skripsi',
-                                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: MonsiColors.ink),
-                                  ),
-                                  StatusPill.teal('${_progressActual.toStringAsFixed(0)}%'),
-                                ],
-                              ),
-                              SizedBox(height: 2),
                               Text(
                                 'Ketuk tahap untuk memperbarui progres mahasiswa',
                                 style: TextStyle(fontSize: 11, color: MonsiColors.muted),
@@ -391,271 +534,296 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                         ),
                       ],
                       if (_lineChart != null) ...[
-                        SizedBox(height: 14),
-                        _buildLineChartCard(_lineChart!),
+                        SizedBox(height: 12),
+                        _buildCollapsibleCard(
+                          title: 'Grafik Kehadiran (${_lineChart!.rangeLabel})',
+                          subtitle: 'Total ${_lineChart!.totalHours} jam • Puncak ${_lineChart!.maxHours} jam',
+                          expanded: _openChart,
+                          onToggle: () => setState(() => _openChart = !_openChart),
+                          child: _buildLineChartContent(_lineChart!),
+                        ),
                       ],
-                      SizedBox(height: 18),
+                      SizedBox(height: 12),
+                      _buildCollapsibleCard(
+                        title: 'Riwayat Kehadiran & Logbook',
+                        subtitle: '${_attendances.length} hari tercatat',
+                        badge: StatusPill.slate('${_attendances.length}'),
+                        expanded: _openHistory,
+                        onToggle: () => setState(() => _openHistory = !_openHistory),
+                        child: _attendances.isEmpty
+                            ? Text(
+                                'Belum ada riwayat kehadiran tercatat.',
+                                style: TextStyle(fontSize: 12, color: MonsiColors.muted),
+                              )
+                            : Column(
+                                children: _attendances.map((att) => Container(
+                                      margin: EdgeInsets.only(bottom: 10),
+                                      padding: EdgeInsets.all(10),
+                                      decoration: BoxDecoration(
+                                        color: MonsiColors.canvas,
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(color: MonsiColors.borderSoft),
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              Text(att.date, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+                                              Row(
+                                                children: [
+                                                  Text(
+                                                    '${formatMinutes(att.totalPresenceMinutes)}  ',
+                                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                                                  ),
+                                                  StatusPill.teal('Fokus ${att.focusScore}%'),
+                                                ],
+                                              ),
+                                            ],
+                                          ),
+                                          if (att.dailyGoal != null && att.dailyGoal!.isNotEmpty) ...[
+                                            SizedBox(height: 6),
+                                            Text('Target: ${att.dailyGoal}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                                          ],
+                                          SizedBox(height: 4),
+                                          Text(
+                                            att.logbookSummary ?? 'Belum mengisi catatan progres.',
+                                            style: TextStyle(fontSize: 12, color: MonsiColors.muted),
+                                          ),
+                                          if (att.notes.isNotEmpty) ...[
+                                            SizedBox(height: 8),
+                                            ...att.notes.map((n) => Container(
+                                                  width: double.infinity,
+                                                  margin: EdgeInsets.only(bottom: 6),
+                                                  padding: EdgeInsets.all(8),
+                                                  decoration: BoxDecoration(
+                                                    color: MonsiColors.tealSoft,
+                                                    borderRadius: BorderRadius.circular(8),
+                                                  ),
+                                                  child: Text(
+                                                    '${n.supervisor}: ${n.note}',
+                                                    style: TextStyle(fontSize: 12, color: MonsiColors.ink),
+                                                  ),
+                                                )),
+                                          ],
+                                          Align(
+                                            alignment: Alignment.centerRight,
+                                            child: TextButton(
+                                              style: TextButton.styleFrom(
+                                                padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                                minimumSize: Size(0, 30),
+                                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                              ),
+                                              onPressed: () => _showAddNoteDialog(att),
+                                              child: Text('Beri catatan bimbingan', style: TextStyle(fontSize: 11)),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    )).toList(),
+                              ),
+                      ),
+                      SizedBox(height: 12),
                       Builder(
                         builder: (_) {
                           final visibleDns = _dnsPrimaryOnly
                               ? _dns.where((d) => d.isPrimary).toList()
                               : _dns;
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      'Aktivitas Domain ($_dnsDateLabel)${visibleDns.isNotEmpty ? ' • ${visibleDns.length}' : ''}',
-                                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: MonsiColors.ink),
-                                    ),
-                                  ),
-                                  if (_dnsDateLabel != 'Hari Ini')
-                                    TextButton(
-                                      style: TextButton.styleFrom(
-                                        padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                        minimumSize: Size(0, 30),
-                                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                      ),
-                                      onPressed: () {
-                                        setState(() => _dnsDate = null);
-                                        _load();
-                                      },
-                                      child: Text('Hari ini', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
-                                    ),
-                                  IconButton(
-                                    icon: Icon(Icons.calendar_today_outlined, size: 18),
-                                    tooltip: 'Pilih tanggal aktivitas domain',
-                                    visualDensity: VisualDensity.compact,
-                                    onPressed: _pickDnsDate,
-                                  ),
-                                ],
-                              ),
-                              if (_dns.isNotEmpty) ...[
-                                SizedBox(height: 4),
-                                Wrap(
-                                  spacing: 6,
+                          final primaryCount = _dns.where((d) => d.isPrimary).length;
+                          return _buildCollapsibleCard(
+                            title: 'Aktivitas Domain ($_dnsDateLabel)',
+                            subtitle: '$primaryCount situs utama • ${_dns.length} total domain',
+                            badge: StatusPill.slate('$primaryCount'),
+                            expanded: _openDns,
+                            onToggle: () => setState(() => _openDns = !_openDns),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
                                   children: [
-                                    ChoiceChip(
-                                      label: Text(
-                                        'Utama',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w700,
-                                          color: _dnsPrimaryOnly ? MonsiColors.ink : MonsiColors.muted,
+                                    if (_dns.isNotEmpty)
+                                      Expanded(
+                                        child: Wrap(
+                                          spacing: 6,
+                                          children: [
+                                            ChoiceChip(
+                                              label: Text(
+                                                'Utama',
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: _dnsPrimaryOnly ? MonsiColors.ink : MonsiColors.muted,
+                                                ),
+                                              ),
+                                              selected: _dnsPrimaryOnly,
+                                              selectedColor: MonsiColors.primary,
+                                              backgroundColor: MonsiColors.canvas,
+                                              side: BorderSide(color: _dnsPrimaryOnly ? MonsiColors.border : MonsiColors.borderSoft),
+                                              visualDensity: VisualDensity.compact,
+                                              onSelected: (_) => setState(() => _dnsPrimaryOnly = true),
+                                            ),
+                                            ChoiceChip(
+                                              label: Text(
+                                                'Semua (${_dns.length})',
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: !_dnsPrimaryOnly ? MonsiColors.ink : MonsiColors.muted,
+                                                ),
+                                              ),
+                                              selected: !_dnsPrimaryOnly,
+                                              selectedColor: MonsiColors.primary,
+                                              backgroundColor: MonsiColors.canvas,
+                                              side: BorderSide(color: !_dnsPrimaryOnly ? MonsiColors.border : MonsiColors.borderSoft),
+                                              visualDensity: VisualDensity.compact,
+                                              onSelected: (_) => setState(() => _dnsPrimaryOnly = false),
+                                            ),
+                                          ],
                                         ),
-                                      ),
-                                      selected: _dnsPrimaryOnly,
-                                      selectedColor: MonsiColors.primary,
-                                      backgroundColor: MonsiColors.canvas,
-                                      side: BorderSide(color: _dnsPrimaryOnly ? MonsiColors.border : MonsiColors.borderSoft),
-                                      visualDensity: VisualDensity.compact,
-                                      onSelected: (_) => setState(() => _dnsPrimaryOnly = true),
-                                    ),
-                                    ChoiceChip(
-                                      label: Text(
-                                        'Semua (${_dns.length})',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w700,
-                                          color: !_dnsPrimaryOnly ? MonsiColors.ink : MonsiColors.muted,
+                                      )
+                                    else
+                                      Spacer(),
+                                    if (_dnsDateLabel != 'Hari Ini')
+                                      TextButton(
+                                        style: TextButton.styleFrom(
+                                          padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                          minimumSize: Size(0, 30),
+                                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                         ),
+                                        onPressed: () {
+                                          setState(() => _dnsDate = null);
+                                          _load();
+                                        },
+                                        child: Text('Hari ini', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
                                       ),
-                                      selected: !_dnsPrimaryOnly,
-                                      selectedColor: MonsiColors.primary,
-                                      backgroundColor: MonsiColors.canvas,
-                                      side: BorderSide(color: !_dnsPrimaryOnly ? MonsiColors.border : MonsiColors.borderSoft),
+                                    IconButton(
+                                      icon: Icon(Icons.calendar_today_outlined, size: 18),
+                                      tooltip: 'Pilih tanggal aktivitas domain',
                                       visualDensity: VisualDensity.compact,
-                                      onSelected: (_) => setState(() => _dnsPrimaryOnly = false),
+                                      onPressed: _pickDnsDate,
                                     ),
                                   ],
                                 ),
-                              ],
-                              SizedBox(height: 8),
-                              if (visibleDns.isEmpty)
-                                SheetBox(
-                                  child: Text(
+                                SizedBox(height: 8),
+                                if (visibleDns.isEmpty)
+                                  Text(
                                     _dns.isEmpty
                                         ? 'Belum ada aktivitas domain tercatat pada tanggal ini.'
                                         : 'Belum ada situs utama tercatat. Ketuk "Semua" untuk melihat domain lain.',
                                     style: TextStyle(fontSize: 12, color: MonsiColors.muted),
-                                  ),
-                                )
-                              else
-                                Container(
-                                  decoration: BoxDecoration(
-                                    color: MonsiColors.surface,
-                                    borderRadius: BorderRadius.circular(14),
-                                    border: Border.all(color: MonsiColors.border, width: 1.5),
-                                  ),
-                                  clipBehavior: Clip.antiAlias,
-                                  child: Column(
-                                    children: [
-                                      Container(
-                                        color: MonsiColors.canvas,
-                                        padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                        child: Row(
-                                          children: [
-                                            SizedBox(
-                                              width: 44,
-                                              child: Text(
-                                                'Jam',
-                                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: MonsiColors.muted),
-                                              ),
-                                            ),
-                                            Expanded(
-                                              child: Text(
-                                                'Domain (Terbaru)',
-                                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: MonsiColors.muted),
-                                              ),
-                                            ),
-                                            SizedBox(
-                                              width: 72,
-                                              child: Text(
-                                                'Kategori',
-                                                textAlign: TextAlign.right,
-                                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: MonsiColors.muted),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      Divider(height: 1, color: MonsiColors.borderSoft),
-                                      ConstrainedBox(
-                                        constraints: BoxConstraints(maxHeight: 320),
-                                        child: Scrollbar(
-                                          controller: _dnsScrollCtrl,
-                                          thumbVisibility: visibleDns.length > 6,
-                                          child: ListView.separated(
-                                            controller: _dnsScrollCtrl,
-                                            shrinkWrap: true,
-                                            itemCount: visibleDns.length,
-                                            separatorBuilder: (_, __) => Divider(height: 1, color: MonsiColors.borderSoft),
-                                            itemBuilder: (_, idx) {
-                                              final d = visibleDns[idx];
-                                              final pill = d.category == 'productive'
-                                                  ? StatusPill.teal('produktif')
-                                                  : (d.category == 'distraction'
-                                                      ? StatusPill.crimson('distraksi')
-                                                      : StatusPill.slate('netral'));
-                                              return Padding(
-                                                padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                                child: Row(
-                                                  crossAxisAlignment: CrossAxisAlignment.center,
-                                                  children: [
-                                                    SizedBox(
-                                                      width: 44,
-                                                      child: Text(
-                                                        d.lastSeenTime ?? '-',
-                                                        style: TextStyle(
-                                                          fontSize: 11,
-                                                          fontWeight: FontWeight.w600,
-                                                          color: MonsiColors.muted,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                    Expanded(
-                                                      child: Column(
-                                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                                        children: [
-                                                          Text(
-                                                            d.domain,
-                                                            maxLines: 2,
-                                                            overflow: TextOverflow.ellipsis,
-                                                            style: TextStyle(
-                                                              fontSize: 12,
-                                                              fontWeight: FontWeight.w600,
-                                                              color: MonsiColors.ink,
-                                                            ),
-                                                          ),
-                                                          Text(
-                                                            '${d.hitCount}x akses',
-                                                            style: TextStyle(fontSize: 10, color: MonsiColors.muted),
-                                                          ),
-                                                        ],
-                                                      ),
-                                                    ),
-                                                    SizedBox(width: 8),
-                                                    pill,
-                                                  ],
+                                  )
+                                else
+                                  Container(
+                                    decoration: BoxDecoration(
+                                      color: MonsiColors.surface,
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(color: MonsiColors.borderSoft),
+                                    ),
+                                    clipBehavior: Clip.antiAlias,
+                                    child: Column(
+                                      children: [
+                                        Container(
+                                          color: MonsiColors.canvas,
+                                          padding: EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                          child: Row(
+                                            children: [
+                                              SizedBox(
+                                                width: 42,
+                                                child: Text(
+                                                  'Jam',
+                                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: MonsiColors.muted),
                                                 ),
-                                              );
-                                            },
+                                              ),
+                                              Expanded(
+                                                child: Text(
+                                                  'Domain (Terbaru)',
+                                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: MonsiColors.muted),
+                                                ),
+                                              ),
+                                              SizedBox(
+                                                width: 72,
+                                                child: Text(
+                                                  'Kategori',
+                                                  textAlign: TextAlign.right,
+                                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: MonsiColors.muted),
+                                                ),
+                                              ),
+                                            ],
                                           ),
                                         ),
-                                      ),
-                                    ],
+                                        Divider(height: 1, color: MonsiColors.borderSoft),
+                                        ConstrainedBox(
+                                          constraints: BoxConstraints(maxHeight: 280),
+                                          child: Scrollbar(
+                                            controller: _dnsScrollCtrl,
+                                            thumbVisibility: visibleDns.length > 6,
+                                            child: ListView.separated(
+                                              controller: _dnsScrollCtrl,
+                                              shrinkWrap: true,
+                                              itemCount: visibleDns.length,
+                                              separatorBuilder: (_, __) => Divider(height: 1, color: MonsiColors.borderSoft),
+                                              itemBuilder: (_, idx) {
+                                                final d = visibleDns[idx];
+                                                final pill = d.category == 'productive'
+                                                    ? StatusPill.teal('produktif')
+                                                    : (d.category == 'distraction'
+                                                        ? StatusPill.crimson('distraksi')
+                                                        : StatusPill.slate('netral'));
+                                                return Padding(
+                                                  padding: EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                                  child: Row(
+                                                    crossAxisAlignment: CrossAxisAlignment.center,
+                                                    children: [
+                                                      SizedBox(
+                                                        width: 42,
+                                                        child: Text(
+                                                          d.lastSeenTime ?? '-',
+                                                          style: TextStyle(
+                                                            fontSize: 11,
+                                                            fontWeight: FontWeight.w600,
+                                                            color: MonsiColors.muted,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                      Expanded(
+                                                        child: Column(
+                                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                                          children: [
+                                                            Text(
+                                                              d.domain,
+                                                              maxLines: 2,
+                                                              overflow: TextOverflow.ellipsis,
+                                                              style: TextStyle(
+                                                                fontSize: 12,
+                                                                fontWeight: FontWeight.w600,
+                                                                color: MonsiColors.ink,
+                                                              ),
+                                                            ),
+                                                            Text(
+                                                              '${d.hitCount}x akses',
+                                                              style: TextStyle(fontSize: 10, color: MonsiColors.muted),
+                                                            ),
+                                                          ],
+                                                        ),
+                                                      ),
+                                                      SizedBox(width: 8),
+                                                      pill,
+                                                    ],
+                                                  ),
+                                                );
+                                              },
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                ),
-                            ],
+                              ],
+                            ),
                           );
                         },
                       ),
-                      SizedBox(height: 18),
-                      Text(
-                        'Riwayat Kehadiran & Logbook',
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: MonsiColors.ink),
-                      ),
-                      SizedBox(height: 8),
-                      ..._attendances.map((att) => Padding(
-                            padding: EdgeInsets.only(bottom: 10),
-                            child: SheetBox(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(att.date, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                                      Row(
-                                        children: [
-                                          Text(
-                                            '${formatMinutes(att.totalPresenceMinutes)}  ',
-                                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                                          ),
-                                          StatusPill.teal('Fokus ${att.focusScore}%'),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
-                                  if (att.dailyGoal != null && att.dailyGoal!.isNotEmpty) ...[
-                                    SizedBox(height: 8),
-                                    Text('Target: ${att.dailyGoal}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                                  ],
-                                  SizedBox(height: 4),
-                                  Text(
-                                    att.logbookSummary ?? 'Belum mengisi catatan progres.',
-                                    style: TextStyle(fontSize: 12, color: MonsiColors.muted),
-                                  ),
-                                  if (att.notes.isNotEmpty) ...[
-                                    SizedBox(height: 8),
-                                    ...att.notes.map((n) => Container(
-                                          width: double.infinity,
-                                          margin: EdgeInsets.only(bottom: 6),
-                                          padding: EdgeInsets.all(8),
-                                          decoration: BoxDecoration(
-                                            color: MonsiColors.tealSoft,
-                                            borderRadius: BorderRadius.circular(8),
-                                          ),
-                                          child: Text(
-                                            '${n.supervisor}: ${n.note}',
-                                            style: TextStyle(fontSize: 12, color: MonsiColors.ink),
-                                          ),
-                                        )),
-                                  ],
-                                  SizedBox(height: 6),
-                                  Align(
-                                    alignment: Alignment.centerRight,
-                                    child: TextButton(
-                                      onPressed: () => _showAddNoteDialog(att),
-                                      child: Text('Beri catatan bimbingan'),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          )),
                     ],
                   ),
                 ),
