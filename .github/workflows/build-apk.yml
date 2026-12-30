@@ -186,16 +186,22 @@ jobs:
 
           HAS_RELEASE="false"
           if [ "${MODE}" = "auto" ]; then
-            RELEASES_JSON=$(shorebird releases list --platform=android --json || echo "[]")
-            HAS_RELEASE=$(python3 - "$VER" "$RELEASES_JSON" << 'PY'
+            RELEASES_RAW=$(shorebird releases list --platform=android --json 2>&1 || true)
+            HAS_RELEASE=$(python3 - "$VER" "$RELEASES_RAW" << 'PY'
           import json, sys
           ver = sys.argv[1]
           raw = sys.argv[2]
-          try:
-              data = json.loads(raw)
-          except Exception:
-              data = []
-          items = data if isinstance(data, list) else data.get("releases", data.get("data", []))
+          obj = {}
+          for line in reversed(raw.splitlines()):
+              line = line.strip()
+              if line.startswith("{") and line.endswith("}"):
+                  try:
+                      obj = json.loads(line)
+                      break
+                  except Exception:
+                      pass
+          data = obj.get("data", obj)
+          items = data.get("releases", []) if isinstance(data, dict) else (data if isinstance(data, list) else [])
           found = any(isinstance(r, dict) and str(r.get("version", "")) == ver for r in items)
           print("true" if found else "false")
           PY
