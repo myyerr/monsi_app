@@ -1,16 +1,28 @@
-name: Build MonSI Dosen Android APK
+name: Build MonSI Dosen Android APK (Shorebird OTA)
 
 on:
   push:
     branches: [ main, master ]
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'auto (patch jika versi sudah rilis, release jika versi baru), release (APK baru), atau patch (OTA saja)'
+        required: true
+        default: 'auto'
+        type: choice
+        options:
+          - auto
+          - release
+          - patch
 
 permissions:
   contents: write
 
 jobs:
-  build-apk:
+  build-and-deploy:
     runs-on: ubuntu-latest
+    env:
+      SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -21,11 +33,24 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Flutter (stable)
-        uses: subosito/flutter-action@v2
+      - name: Setup Shorebird
+        uses: shorebirdtech/setup-shorebird@v1
         with:
-          channel: stable
           cache: true
+
+      - name: Expose Shorebird bundled Flutter on PATH
+        run: |
+          shorebird flutter precache
+          FLUTTER_DIR=$(shorebird flutter path | tail -n1 | tr -d '\r')
+          echo "Shorebird Flutter dir: ${FLUTTER_DIR}"
+          echo "${FLUTTER_DIR}/bin" >> "$GITHUB_PATH"
+
+      - name: Read app version from pubspec.yaml
+        id: meta
+        run: |
+          APP_VERSION=$(grep -E '^version:' pubspec.yaml | head -n1 | awk '{print $2}' | tr -d '\r')
+          echo "app_version=${APP_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "Detected app version: ${APP_VERSION}"
 
       - name: Generate Android platform scaffolding
         run: flutter create --platforms=android --org id.ac.monsi --project-name monsi_dosen .
@@ -65,7 +90,6 @@ jobs:
           text = text.replace('android:label="monsi_dosen"', 'android:label="MonSI Dosen"')
           manifest_path.write_text(text, encoding="utf-8")
 
-          # Add Google Services plugin to settings.gradle(.kts)
           settings_kts = Path("android/settings.gradle.kts")
           settings_groovy = Path("android/settings.gradle")
           if settings_kts.exists():
@@ -87,7 +111,6 @@ jobs:
                   )
                   settings_groovy.write_text(s, encoding="utf-8")
 
-          # Enable core library desugaring + google-services plugin in app/build.gradle(.kts)
           kts_path = Path("android/app/build.gradle.kts")
           groovy_path = Path("android/app/build.gradle")
           if kts_path.exists():
@@ -149,12 +172,48 @@ jobs:
       - name: Run unit & widget tests
         run: flutter test
 
-      - name: Build Release APK
+      - name: Shorebird Release or Patch Android
+        id: shorebird_step
         run: |
-          flutter build apk --release
-          cp build/app/outputs/flutter-apk/app-release.apk monsi-dosen.apk
+          MODE="${{ github.event.inputs.mode || 'auto' }}"
+          VER="${{ steps.meta.outputs.app_version }}"
+          echo "Running Shorebird in mode=${MODE} for version=${VER}"
+
+          if [ -z "${SHOREBIRD_TOKEN}" ]; then
+            echo "ERROR: SHOREBIRD_TOKEN secret is empty."
+            exit 1
+          fi
+
+          HAS_RELEASE="false"
+          if [ "${MODE}" = "auto" ]; then
+            RELEASES_JSON=$(shorebird releases list --platform=android --json || echo "[]")
+            HAS_RELEASE=$(python3 - "$VER" "$RELEASES_JSON" << 'PY'
+          import json, sys
+          ver = sys.argv[1]
+          raw = sys.argv[2]
+          try:
+              data = json.loads(raw)
+          except Exception:
+              data = []
+          items = data if isinstance(data, list) else data.get("releases", data.get("data", []))
+          found = any(isinstance(r, dict) and str(r.get("version", "")) == ver for r in items)
+          print("true" if found else "false")
+          PY
+            )
+            echo "Existing Shorebird release for ${VER}: ${HAS_RELEASE}"
+          fi
+
+          if [ "${MODE}" = "release" ] || { [ "${MODE}" = "auto" ] && [ "${HAS_RELEASE}" = "false" ]; }; then
+            shorebird release --platforms=android --artifact=apk
+            cp build/app/outputs/flutter-apk/app-release.apk monsi-dosen.apk
+            echo "did_release=true" >> "$GITHUB_OUTPUT"
+          else
+            shorebird patch --platforms=android --release-version="${VER}" --track=stable
+            echo "did_release=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Upload APK artifact
+        if: steps.shorebird_step.outputs.did_release == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: monsi-dosen-android-apk
@@ -162,12 +221,14 @@ jobs:
           retention-days: 30
 
       - name: Publish latest direct APK release
+        if: steps.shorebird_step.outputs.did_release == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
           name: MonSI Dosen Android (Latest)
           body: |
-            Unduh file `monsi-dosen.apk` langsung dari HP Android dan instal.
-            Diperbarui otomatis dari commit `${{ github.sha }}`.
+            Unduh file `monsi-dosen.apk` langsung dari HP Android dan instal (1x saja).
+            Versi base `${{ steps.meta.outputs.app_version }}` sudah dilengkapi auto-update Shorebird OTA.
+            Diperbarui dari commit `${{ github.sha }}`.
           files: monsi-dosen.apk
           make_latest: true

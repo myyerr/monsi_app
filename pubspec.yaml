@@ -37,3 +37,4 @@ flutter:
   assets:
     - assets/monsi_logo.png
     - assets/monsi_logo_light.png
+    - shorebird.yaml
