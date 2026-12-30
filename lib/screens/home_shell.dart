@@ -326,6 +326,40 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     );
   }
 
+  void _openStudentById(
+    int id, {
+    required String nim,
+    required String name,
+    String stageLabel = '',
+    String? initialDnsDate,
+  }) {
+    StudentItem? matched;
+    for (final s in _students) {
+      if (s.id == id || s.nim == nim) {
+        matched = s;
+        break;
+      }
+    }
+    _openStudent(
+      matched ??
+          StudentItem(
+            id: id,
+            nim: nim,
+            name: name,
+            stageLabel: stageLabel,
+            badgesCount: 0,
+            badgePoints: 0,
+            isOnline: false,
+            todayMinutes: 0,
+            targetMinutes: _summary?.minPresenceMinutes ?? 360,
+            focusScore: 0,
+            status: 'kurang_jam',
+            hasLogbook: false,
+          ),
+      initialDnsDate: initialDnsDate,
+    );
+  }
+
   void _openProfile() {
     MonsiFeedback.tap();
     Navigator.of(context).push(
@@ -775,11 +809,32 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               Row(
                 children: [
                   Expanded(
-                    child: _focalMetric('Online sekarang', '${s?.onlineNow ?? 0}', MonsiColors.mint),
+                    child: _focalMetric(
+                      'Online sekarang',
+                      '${s?.onlineNow ?? 0}',
+                      MonsiColors.mint,
+                      onTap: () {
+                        MonsiFeedback.tap();
+                        if (_liveSessions.length == 1) {
+                          final sess = _liveSessions.first;
+                          _openStudentById(sess.studentId, nim: sess.nim, name: sess.name);
+                        } else {
+                          setState(() => _tab = 1);
+                        }
+                      },
+                    ),
                   ),
                   SizedBox(width: 10),
                   Expanded(
-                    child: _focalMetric('Total bimbingan', '${s?.totalStudents ?? 0}', Colors.white),
+                    child: _focalMetric(
+                      'Total bimbingan',
+                      '${s?.totalStudents ?? 0}',
+                      Colors.white,
+                      onTap: () {
+                        MonsiFeedback.tap();
+                        setState(() => _tab = 1);
+                      },
+                    ),
                   ),
                 ],
               ),
@@ -787,7 +842,15 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               Row(
                 children: [
                   Expanded(
-                    child: _focalMetric('Tuntas hari ini', '${s?.hadirPenuh ?? 0}', Colors.white),
+                    child: _focalMetric(
+                      'Tuntas hari ini',
+                      '${s?.hadirPenuh ?? 0}',
+                      Colors.white,
+                      onTap: () {
+                        MonsiFeedback.tap();
+                        setState(() => _tab = 1);
+                      },
+                    ),
                   ),
                   SizedBox(width: 10),
                   Expanded(
@@ -795,6 +858,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                       'Menunggu setuju',
                       '$pendingTotal',
                       pendingTotal > 0 ? Color(0xFFFCD34D) : Colors.white,
+                      onTap: () {
+                        MonsiFeedback.tap();
+                        NotificationService.instance.clearNotifications();
+                        setState(() => _tab = 2);
+                      },
                     ),
                   ),
                 ],
@@ -828,35 +896,39 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         else
           ..._liveSessions.map((sess) => Padding(
                 padding: EdgeInsets.only(bottom: 10),
-                child: SheetBox(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              sess.name,
-                              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                child: InkWell(
+                  onTap: () => _openStudentById(sess.studentId, nim: sess.nim, name: sess.name),
+                  borderRadius: BorderRadius.circular(14),
+                  child: SheetBox(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                sess.name,
+                                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                              ),
                             ),
-                          ),
-                          StatusPill.teal('Fokus ${sess.focusScore}%'),
-                        ],
-                      ),
-                      SizedBox(height: 4),
-                      Text(
-                        '${sess.nim}  |  IP ${sess.framedIp ?? '-'}  |  ${formatMinutes(sess.todayTotalMinutes)}',
-                        style: TextStyle(fontSize: 12, color: MonsiColors.muted),
-                      ),
-                      if (sess.dailyGoal != null && sess.dailyGoal!.isNotEmpty) ...[
-                        SizedBox(height: 8),
-                        Text(
-                          'Target: ${sess.dailyGoal}',
-                          style: TextStyle(fontSize: 12, color: MonsiColors.ink),
+                            StatusPill.teal('Fokus ${sess.focusScore}%'),
+                          ],
                         ),
+                        SizedBox(height: 4),
+                        Text(
+                          '${sess.nim}  |  IP ${sess.framedIp ?? '-'}  |  ${formatMinutes(sess.todayTotalMinutes)}',
+                          style: TextStyle(fontSize: 12, color: MonsiColors.muted),
+                        ),
+                        if (sess.dailyGoal != null && sess.dailyGoal!.isNotEmpty) ...[
+                          SizedBox(height: 8),
+                          Text(
+                            'Target: ${sess.dailyGoal}',
+                            style: TextStyle(fontSize: 12, color: MonsiColors.ink),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
               )),
@@ -1247,31 +1319,40 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           SizedBox(height: 12),
           ...rep.rows.map((r) => Padding(
                 padding: EdgeInsets.only(bottom: 10),
-                child: SheetBox(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Expanded(
-                            child: Text(r.name, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: MonsiColors.ink)),
-                          ),
-                          r.isBehind ? StatusPill.crimson('Terlambat') : StatusPill.teal('Sesuai jadwal'),
-                        ],
-                      ),
-                      SizedBox(height: 2),
-                      Text('${r.nim}  |  ${r.stageLabel}', style: TextStyle(fontSize: 11, color: MonsiColors.muted)),
-                      SizedBox(height: 10),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text('Hadir: ${r.presentDays}h (${r.durationLabel})', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: MonsiColors.ink)),
-                          Text('Fokus: ${r.hasActivity ? '${r.avgFocus}%' : '-'}', style: TextStyle(fontSize: 12, color: MonsiColors.muted)),
-                          Text('Skripsi: ${r.progressActual.toStringAsFixed(0)}%', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: MonsiColors.teal)),
-                        ],
-                      ),
-                    ],
+                child: InkWell(
+                  onTap: () => _openStudentById(
+                    r.id,
+                    nim: r.nim,
+                    name: r.name,
+                    stageLabel: r.stageLabel,
+                  ),
+                  borderRadius: BorderRadius.circular(14),
+                  child: SheetBox(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Text(r.name, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: MonsiColors.ink)),
+                            ),
+                            r.isBehind ? StatusPill.crimson('Terlambat') : StatusPill.teal('Sesuai jadwal'),
+                          ],
+                        ),
+                        SizedBox(height: 2),
+                        Text('${r.nim}  |  ${r.stageLabel}', style: TextStyle(fontSize: 11, color: MonsiColors.muted)),
+                        SizedBox(height: 10),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text('Hadir: ${r.presentDays}h (${r.durationLabel})', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: MonsiColors.ink)),
+                            Text('Fokus: ${r.hasActivity ? '${r.avgFocus}%' : '-'}', style: TextStyle(fontSize: 12, color: MonsiColors.muted)),
+                            Text('Skripsi: ${r.progressActual.toStringAsFixed(0)}%', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: MonsiColors.teal)),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               )),
@@ -1280,8 +1361,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     );
   }
 
-  Widget _focalMetric(String label, String value, Color valueColor) {
-    return Container(
+  Widget _focalMetric(String label, String value, Color valueColor, {VoidCallback? onTap}) {
+    final box = Container(
       padding: EdgeInsets.symmetric(horizontal: 12, vertical: 11),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.08),
@@ -1298,6 +1379,15 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: valueColor),
           ),
         ],
+      ),
+    );
+    if (onTap == null) return box;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: box,
       ),
     );
   }
