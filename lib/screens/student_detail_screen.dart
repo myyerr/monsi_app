@@ -112,6 +112,79 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
     await _load();
   }
 
+  Future<void> _openStatusPickerSheet() async {
+    final chosen = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: MonsiColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.all(18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Ubah Status Mahasiswa',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: MonsiColors.ink),
+              ),
+              SizedBox(height: 4),
+              Text(
+                'Pilih status untuk ${widget.student.name}.',
+                style: TextStyle(fontSize: 12, color: MonsiColors.muted),
+              ),
+              SizedBox(height: 14),
+              for (final opt in const [
+                ('aktif', 'Aktif', 'Sedang bimbingan skripsi & Wi-Fi lab aktif'),
+                ('cuti', 'Cuti', 'Tetap di daftar bimbingan (label Cuti), Wi-Fi nonaktif sementara'),
+                ('lulus', 'Lulus', 'Hapus dari bimbingan aktif & matikan Wi-Fi (data tetap aman di Admin)'),
+              ])
+                Padding(
+                  padding: EdgeInsets.only(bottom: 8),
+                  child: InkWell(
+                    onTap: () => Navigator.pop(ctx, opt.$1),
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      padding: EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: _academicStatus == opt.$1 ? MonsiColors.tealSoft : MonsiColors.canvas,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: _academicStatus == opt.$1 ? MonsiColors.border : MonsiColors.borderSoft,
+                          width: _academicStatus == opt.$1 ? 1.5 : 1,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(opt.$2, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: MonsiColors.ink)),
+                                SizedBox(height: 2),
+                                Text(opt.$3, style: TextStyle(fontSize: 11, color: MonsiColors.muted)),
+                              ],
+                            ),
+                          ),
+                          if (_academicStatus == opt.$1)
+                            Icon(Icons.check_circle, size: 18, color: MonsiColors.teal),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (chosen != null && mounted) {
+      await _selectAcademicStatus(chosen);
+    }
+  }
+
   Future<void> _selectAcademicStatus(String targetStatus) async {
     if (_updatingStatus || _academicStatus == targetStatus) return;
 
@@ -124,10 +197,10 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
             borderRadius: BorderRadius.circular(16),
             side: BorderSide(color: MonsiColors.border, width: 1.5),
           ),
-          title: Text('Tandai Mahasiswa Lulus?', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          title: Text('Konfirmasi Status Lulus', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
           content: Text(
-            '${widget.student.name} akan ditandai Lulus, akses Wi-Fi lab dimatikan, dan otomatis keluar dari daftar bimbingan aktif.',
-            style: TextStyle(fontSize: 13, color: MonsiColors.muted),
+            'Jika status ${widget.student.name} diubah ke Lulus, mahasiswa ini akan otomatis dihapus dari daftar bimbingan aktif Anda dan akses Wi-Fi lab dinonaktifkan.\n\nSeluruh data dan riwayat tetap tersimpan dan masih dapat dilihat oleh Admin serta di menu Laporan.',
+            style: TextStyle(fontSize: 13, color: MonsiColors.muted, height: 1.4),
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Batal')),
@@ -190,8 +263,8 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
     setState(() {
       _updatingStage = true;
       _currentStageLabel = target.label;
-      if (targetIdx >= 0) {
-        _progressActual = (targetIdx + 1) * 20.0;
+      if (targetIdx >= 0 && _stages.isNotEmpty) {
+        _progressActual = ((targetIdx + 1) / _stages.length) * 100.0;
         _stages = [
           for (var i = 0; i < _stages.length; i++)
             ThesisStageItem(
@@ -535,15 +608,29 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Text(st.nim, style: TextStyle(fontWeight: FontWeight.w700, color: MonsiColors.mint)),
-                                Container(
-                                  padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.14),
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                  child: Text(
-                                    '${_currentStageLabel.isNotEmpty ? _currentStageLabel : st.stageLabel} • $_academicStatusLabel',
-                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white),
+                                InkWell(
+                                  onTap: _updatingStatus ? null : _openStatusPickerSheet,
+                                  borderRadius: BorderRadius.circular(999),
+                                  child: Container(
+                                    padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: _academicStatus == 'cuti'
+                                          ? MonsiColors.amber.withValues(alpha: 0.35)
+                                          : Colors.white.withValues(alpha: 0.16),
+                                      borderRadius: BorderRadius.circular(999),
+                                      border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          'Status: $_academicStatusLabel',
+                                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white),
+                                        ),
+                                        SizedBox(width: 4),
+                                        Icon(Icons.edit_outlined, size: 12, color: MonsiColors.mint),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ],
