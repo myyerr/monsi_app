@@ -28,11 +28,14 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
   String _dnsDateLabel = 'Hari Ini';
   bool _dnsPrimaryOnly = true;
   bool _updatingStage = false;
+  bool _updatingStatus = false;
   bool _openStage = false;
   bool _openChart = false;
   bool _openHistory = false;
   bool _openDns = false;
   String _currentStageLabel = '';
+  String _academicStatus = 'aktif';
+  String _academicStatusLabel = 'Aktif';
   double _progressActual = 0;
   List<ThesisStageItem> _stages = [];
   final ScrollController _dnsScrollCtrl = ScrollController();
@@ -46,6 +49,8 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
     _dnsDate = widget.initialDnsDate;
     _openDns = widget.initialDnsDate != null && widget.initialDnsDate!.isNotEmpty;
     _currentStageLabel = widget.student.stageLabel;
+    _academicStatus = widget.student.academicStatus;
+    _academicStatusLabel = widget.student.academicStatusLabel;
     _load();
   }
 
@@ -74,6 +79,8 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
         _lineChart = res.lineChart;
         _dnsDateLabel = res.dnsDateLabel;
         if (res.stageLabel.isNotEmpty) _currentStageLabel = res.stageLabel;
+        _academicStatus = res.academicStatus;
+        _academicStatusLabel = res.academicStatusLabel;
         _progressActual = res.progressActual;
         _stages = res.stages;
       });
@@ -103,6 +110,72 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
         '${picked.year.toString().padLeft(4, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
     setState(() => _dnsDate = formatted);
     await _load();
+  }
+
+  Future<void> _selectAcademicStatus(String targetStatus) async {
+    if (_updatingStatus || _academicStatus == targetStatus) return;
+
+    if (targetStatus == 'lulus') {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: MonsiColors.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: MonsiColors.border, width: 1.5),
+          ),
+          title: Text('Tandai Mahasiswa Lulus?', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          content: Text(
+            '${widget.student.name} akan ditandai Lulus, akses Wi-Fi lab dimatikan, dan otomatis keluar dari daftar bimbingan aktif.',
+            style: TextStyle(fontSize: 13, color: MonsiColors.muted),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Batal')),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text('Ya, Tandai Lulus'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+    }
+
+    MonsiFeedback.tap();
+    final prevStatus = _academicStatus;
+    final prevLabel = _academicStatusLabel;
+    final labelMap = {'aktif': 'Aktif', 'cuti': 'Cuti', 'lulus': 'Lulus'};
+
+    setState(() {
+      _updatingStatus = true;
+      _academicStatus = targetStatus;
+      _academicStatusLabel = labelMap[targetStatus] ?? targetStatus;
+    });
+
+    try {
+      final res = await widget.api.updateStudentAcademicStatus(widget.student.id, targetStatus);
+      if (!mounted) return;
+      MonsiFeedback.success();
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(res.message)));
+      if (res.removedFromActive) {
+        Navigator.of(context).pop();
+        return;
+      }
+      setState(() {
+        _academicStatus = res.academicStatus;
+        _academicStatusLabel = res.academicStatusLabel;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      MonsiFeedback.error();
+      setState(() {
+        _academicStatus = prevStatus;
+        _academicStatusLabel = prevLabel;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+    } finally {
+      if (mounted) setState(() => _updatingStatus = false);
+    }
   }
 
   Future<void> _selectStage(ThesisStageItem target) async {
@@ -469,7 +542,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                                     borderRadius: BorderRadius.circular(999),
                                   ),
                                   child: Text(
-                                    _currentStageLabel.isNotEmpty ? _currentStageLabel : st.stageLabel,
+                                    '${_currentStageLabel.isNotEmpty ? _currentStageLabel : st.stageLabel} • $_academicStatusLabel',
                                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white),
                                   ),
                                 ),
@@ -487,19 +560,21 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                       if (_stages.isNotEmpty) ...[
                         SizedBox(height: 12),
                         _buildCollapsibleCard(
-                          title: 'Tahap Skripsi',
-                          subtitle: _currentStageLabel.isNotEmpty ? _currentStageLabel : st.stageLabel,
-                          badge: StatusPill.teal('${_progressActual.toStringAsFixed(0)}%'),
+                          title: 'Tahap & Status Mahasiswa',
+                          subtitle: '${_currentStageLabel.isNotEmpty ? _currentStageLabel : st.stageLabel} • Status $_academicStatusLabel',
+                          badge: _academicStatus == 'cuti'
+                              ? StatusPill.amber('Cuti')
+                              : StatusPill.teal('${_progressActual.toStringAsFixed(0)}%'),
                           expanded: _openStage,
                           onToggle: () => setState(() => _openStage = !_openStage),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Ketuk tahap untuk memperbarui progres mahasiswa',
-                                style: TextStyle(fontSize: 11, color: MonsiColors.muted),
+                                'Tahap Skripsi (ketuk untuk ubah)',
+                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: MonsiColors.ink),
                               ),
-                              SizedBox(height: 10),
+                              SizedBox(height: 8),
                               Wrap(
                                 spacing: 6,
                                 runSpacing: 6,
@@ -526,6 +601,48 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                                       ),
                                       visualDensity: VisualDensity.compact,
                                       onSelected: _updatingStage ? null : (_) => _selectStage(_stages[i]),
+                                    ),
+                                ],
+                              ),
+                              SizedBox(height: 14),
+                              Divider(height: 1, color: MonsiColors.borderSoft),
+                              SizedBox(height: 12),
+                              Text(
+                                'Status Mahasiswa',
+                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: MonsiColors.ink),
+                              ),
+                              SizedBox(height: 2),
+                              Text(
+                                'Cuti menonaktifkan Wi-Fi sementara. Lulus otomatis mengeluarkan dari bimbingan aktif.',
+                                style: TextStyle(fontSize: 10, color: MonsiColors.muted),
+                              ),
+                              SizedBox(height: 8),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: [
+                                  for (final item in const [
+                                    ('aktif', 'Aktif'),
+                                    ('cuti', 'Cuti'),
+                                    ('lulus', 'Lulus'),
+                                  ])
+                                    ChoiceChip(
+                                      label: Text(
+                                        item.$2,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: _academicStatus == item.$1 ? MonsiColors.ink : MonsiColors.muted,
+                                        ),
+                                      ),
+                                      selected: _academicStatus == item.$1,
+                                      selectedColor: item.$1 == 'cuti' ? MonsiColors.amberSoft : MonsiColors.primary,
+                                      backgroundColor: MonsiColors.canvas,
+                                      side: BorderSide(
+                                        color: _academicStatus == item.$1 ? MonsiColors.border : MonsiColors.borderSoft,
+                                      ),
+                                      visualDensity: VisualDensity.compact,
+                                      onSelected: _updatingStatus ? null : (_) => _selectAcademicStatus(item.$1),
                                     ),
                                 ],
                               ),

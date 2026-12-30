@@ -365,15 +365,18 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     );
   }
 
-  void _openStudent(StudentItem student, {String? initialDnsDate}) {
+  Future<void> _openStudent(StudentItem student, {String? initialDnsDate}) async {
     MonsiFeedback.tap();
-    Navigator.of(context).push(
+    await Navigator.of(context).push(
       _slideRoute(StudentDetailScreen(
         api: widget.api,
         student: student,
         initialDnsDate: initialDnsDate,
       )),
     );
+    if (mounted) {
+      _loadAll(silent: true);
+    }
   }
 
   void _openStudentById(
@@ -1033,7 +1036,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                         style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: MonsiColors.ink),
                       ),
                     ),
-                    if (st.isOnline) StatusPill.teal('Online') else StatusPill.slate(st.status.replaceAll('_', ' ')),
+                    if (st.isCuti)
+                      StatusPill.amber('Cuti')
+                    else if (st.isOnline)
+                      StatusPill.teal('Online')
+                    else
+                      StatusPill.slate(st.status.replaceAll('_', ' ')),
                   ],
                 ),
                 SizedBox(height: 3),
@@ -1045,11 +1053,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(99),
                   child: LinearProgressIndicator(
-                    value: ratio,
+                    value: st.isCuti ? 0.0 : ratio,
                     minHeight: 6,
                     backgroundColor: MonsiColors.slateSoft,
                     valueColor: AlwaysStoppedAnimation<Color>(
-                      ratio >= 1.0 ? MonsiColors.teal : (ratio > 0 ? MonsiColors.amber : MonsiColors.crimson),
+                      st.isCuti
+                          ? MonsiColors.amber
+                          : (ratio >= 1.0 ? MonsiColors.teal : (ratio > 0 ? MonsiColors.amber : MonsiColors.crimson)),
                     ),
                   ),
                 ),
@@ -1058,13 +1068,15 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      st.todayMinutes > 0
-                          ? 'Hari ini: ${formatMinutes(st.todayMinutes)} (Fokus ${st.focusScore}%)'
-                          : 'Belum hadir hari ini',
+                      st.isCuti
+                          ? 'Sedang cuti akademik'
+                          : (st.todayMinutes > 0
+                              ? 'Hari ini: ${formatMinutes(st.todayMinutes)} (Fokus ${st.focusScore}%)'
+                              : 'Belum hadir hari ini'),
                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: MonsiColors.ink),
                     ),
                     Text(
-                      st.hasLogbook ? 'Logbook ada' : 'Belum isi log',
+                      st.isCuti ? 'Wi-Fi nonaktif' : (st.hasLogbook ? 'Logbook ada' : 'Belum isi log'),
                       style: TextStyle(fontSize: 11, color: MonsiColors.muted),
                     ),
                   ],

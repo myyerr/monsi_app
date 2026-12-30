@@ -238,6 +238,8 @@ class StudentItem {
   final String name;
   final String? thesisTitle;
   final String stageLabel;
+  final String academicStatus;
+  final String academicStatusLabel;
   final int badgesCount;
   final int badgePoints;
   final bool isOnline;
@@ -254,6 +256,8 @@ class StudentItem {
     required this.name,
     this.thesisTitle,
     required this.stageLabel,
+    this.academicStatus = 'aktif',
+    this.academicStatusLabel = 'Aktif',
     required this.badgesCount,
     required this.badgePoints,
     required this.isOnline,
@@ -265,6 +269,8 @@ class StudentItem {
     required this.hasLogbook,
   });
 
+  bool get isCuti => academicStatus == 'cuti';
+
   factory StudentItem.fromJson(Map<String, dynamic> json) {
     return StudentItem(
       id: (json['id'] as num?)?.toInt() ?? 0,
@@ -272,6 +278,8 @@ class StudentItem {
       name: (json['name'] ?? '').toString(),
       thesisTitle: json['thesis_title']?.toString(),
       stageLabel: (json['stage_label'] ?? '').toString(),
+      academicStatus: (json['academic_status'] ?? 'aktif').toString(),
+      academicStatusLabel: (json['academic_status_label'] ?? 'Aktif').toString(),
       badgesCount: (json['badges_count'] as num?)?.toInt() ?? 0,
       badgePoints: (json['badge_points'] as num?)?.toInt() ?? 0,
       isOnline: json['is_online'] == true,

@@ -201,6 +201,8 @@ class ApiService {
     String dnsDate,
     String dnsDateLabel,
     String stageLabel,
+    String academicStatus,
+    String academicStatusLabel,
     double progressActual,
     List<ThesisStageItem> stages,
   })> fetchStudentHistory(int studentId, {String range = 'month', String? dnsDate}) async {
@@ -222,8 +224,30 @@ class ApiService {
       dnsDate: (data['dns_date'] ?? '').toString(),
       dnsDateLabel: (data['dns_date_label'] ?? 'Hari Ini').toString(),
       stageLabel: (studentMap['stage_label'] ?? '').toString(),
+      academicStatus: (studentMap['academic_status'] ?? 'aktif').toString(),
+      academicStatusLabel: (studentMap['academic_status_label'] ?? 'Aktif').toString(),
       progressActual: (studentMap['progress_actual'] as num?)?.toDouble() ?? 0,
       stages: stagesRaw.map((e) => ThesisStageItem.fromJson(e as Map<String, dynamic>)).toList(),
+    );
+  }
+
+  Future<({String message, String academicStatus, String academicStatusLabel, bool removedFromActive})> updateStudentAcademicStatus(
+    int studentId,
+    String status,
+  ) async {
+    final res = await http
+        .post(
+          _uri('/dosen/students/$studentId/academic-status'),
+          headers: _headers(),
+          body: jsonEncode({'academic_status': status}),
+        )
+        .timeout(Duration(seconds: 12));
+    final data = await _decodeResponse(res);
+    return (
+      message: (data['message'] ?? 'Status mahasiswa diperbarui.').toString(),
+      academicStatus: (data['academic_status'] ?? status).toString(),
+      academicStatusLabel: (data['academic_status_label'] ?? 'Aktif').toString(),
+      removedFromActive: data['removed_from_active'] == true,
     );
   }
 
