@@ -29,6 +29,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   String? _error;
   String? _calendarMonth;
   String _reportPreset = 'month';
+  String? _reportFrom;
+  String? _reportTo;
+  int? _reportStudentId;
 
   DashboardSummary? _summary;
   List<LiveSessionItem> _liveSessions = [];
@@ -73,7 +76,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         widget.api.fetchLeaves(),
         widget.api.fetchLiveLab(),
         widget.api.fetchStudents(),
-        widget.api.fetchReport(preset: _reportPreset),
+        widget.api.fetchReport(
+          preset: _reportPreset,
+          from: _reportFrom,
+          to: _reportTo,
+          studentId: _reportStudentId,
+        ),
       ]);
       if (!mounted) return;
       final summary = results[0] as DashboardSummary;
@@ -119,7 +127,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         widget.api.fetchStudents(),
         widget.api.fetchPendingStudents(),
         widget.api.fetchLeaves(),
-        widget.api.fetchReport(preset: _reportPreset),
+        widget.api.fetchReport(
+          preset: _reportPreset,
+          from: _reportFrom,
+          to: _reportTo,
+          studentId: _reportStudentId,
+        ),
       ]);
 
       if (!mounted) return;
@@ -153,15 +166,15 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _changeReportPreset(String preset) async {
-    if (_reportPreset == preset) return;
-    MonsiFeedback.tap();
-    setState(() {
-      _reportPreset = preset;
-      _loadingReport = true;
-    });
+  Future<void> _reloadReport() async {
+    setState(() => _loadingReport = true);
     try {
-      final rep = await widget.api.fetchReport(preset: preset);
+      final rep = await widget.api.fetchReport(
+        preset: _reportPreset,
+        from: _reportFrom,
+        to: _reportTo,
+        studentId: _reportStudentId,
+      );
       if (mounted) setState(() => _report = rep);
     } catch (e) {
       if (mounted) {
@@ -171,6 +184,43 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     } finally {
       if (mounted) setState(() => _loadingReport = false);
     }
+  }
+
+  Future<void> _changeReportPreset(String preset) async {
+    if (_reportPreset == preset && preset != 'custom') return;
+    MonsiFeedback.tap();
+    setState(() {
+      _reportPreset = preset;
+      if (preset != 'custom') {
+        _reportFrom = null;
+        _reportTo = null;
+      }
+    });
+    await _reloadReport();
+  }
+
+  Future<void> _pickReportDateRange() async {
+    final now = DateTime.now();
+    final initStart = _reportFrom != null ? (DateTime.tryParse(_reportFrom!) ?? now.subtract(Duration(days: 7))) : now.subtract(Duration(days: 7));
+    final initEnd = _reportTo != null ? (DateTime.tryParse(_reportTo!) ?? now) : now;
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: now.subtract(Duration(days: 365)),
+      lastDate: now,
+      initialDateRange: DateTimeRange(
+        start: initStart.isAfter(now) ? now : initStart,
+        end: initEnd.isAfter(now) ? now : initEnd,
+      ),
+    );
+    if (picked == null || !mounted) return;
+    String fmt(DateTime d) =>
+        '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    setState(() {
+      _reportPreset = 'custom';
+      _reportFrom = fmt(picked.start);
+      _reportTo = fmt(picked.end);
+    });
+    await _reloadReport();
   }
 
   Future<void> _decideStudent(PendingStudentItem st, String decision, {String? reason}) async {
@@ -1182,6 +1232,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   Widget _buildReportTab() {
     final rep = _report;
     const presets = [
+      ('today', 'Hari ini'),
       ('week', 'Minggu ini'),
       ('month', 'Bulan ini'),
       ('6months', '6 Bulan'),
@@ -1194,38 +1245,118 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Rekap Kehadiran & Progres',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: MonsiColors.ink),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Rekap Kehadiran & Progres',
+                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: MonsiColors.ink),
+                        ),
+                        if (rep != null)
+                          Text(
+                            rep.periodText,
+                            style: TextStyle(fontSize: 11, color: MonsiColors.muted),
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (_reportStudentId != null || _reportPreset == 'custom')
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        minimumSize: Size(0, 30),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      onPressed: () {
+                        setState(() {
+                          _reportPreset = 'month';
+                          _reportFrom = null;
+                          _reportTo = null;
+                          _reportStudentId = null;
+                        });
+                        _reloadReport();
+                      },
+                      child: Text('Reset', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                    ),
+                ],
               ),
-              if (rep != null)
-                Text(
-                  rep.periodText,
-                  style: TextStyle(fontSize: 11, color: MonsiColors.muted),
-                ),
               SizedBox(height: 10),
               Wrap(
                 spacing: 6,
-                children: presets.map((p) {
-                  final active = _reportPreset == p.$1;
-                  return ChoiceChip(
+                runSpacing: 4,
+                children: [
+                  ...presets.map((p) {
+                    final active = _reportPreset == p.$1;
+                    return ChoiceChip(
+                      label: Text(
+                        p.$2,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: active ? MonsiColors.ink : MonsiColors.muted,
+                        ),
+                      ),
+                      selected: active,
+                      selectedColor: MonsiColors.primary,
+                      backgroundColor: MonsiColors.canvas,
+                      side: BorderSide(color: active ? MonsiColors.border : MonsiColors.borderSoft),
+                      visualDensity: VisualDensity.compact,
+                      onSelected: (_) => _changeReportPreset(p.$1),
+                    );
+                  }),
+                  ChoiceChip(
                     label: Text(
-                      p.$2,
+                      _reportPreset == 'custom' ? 'Rentang tanggal' : 'Pilih tanggal',
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        color: active ? MonsiColors.ink : MonsiColors.muted,
+                        color: _reportPreset == 'custom' ? MonsiColors.ink : MonsiColors.muted,
                       ),
                     ),
-                    selected: active,
+                    avatar: Icon(Icons.date_range, size: 14, color: MonsiColors.ink),
+                    selected: _reportPreset == 'custom',
                     selectedColor: MonsiColors.primary,
                     backgroundColor: MonsiColors.canvas,
-                    side: BorderSide(color: active ? MonsiColors.border : MonsiColors.borderSoft),
+                    side: BorderSide(color: _reportPreset == 'custom' ? MonsiColors.border : MonsiColors.borderSoft),
                     visualDensity: VisualDensity.compact,
-                    onSelected: (_) => _changeReportPreset(p.$1),
-                  );
-                }).toList(),
+                    onSelected: (_) => _pickReportDateRange(),
+                  ),
+                ],
               ),
+              if (_students.isNotEmpty) ...[
+                SizedBox(height: 10),
+                DropdownButtonFormField<int?>(
+                  value: _students.any((s) => s.id == _reportStudentId) ? _reportStudentId : null,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: 'Filter mahasiswa',
+                    contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  ),
+                  items: [
+                    DropdownMenuItem<int?>(
+                      value: null,
+                      child: Text('Semua mahasiswa (${_students.length})', style: TextStyle(fontSize: 12)),
+                    ),
+                    ..._students.map((st) => DropdownMenuItem<int?>(
+                          value: st.id,
+                          child: Text(
+                            '${st.nim} - ${st.name}',
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12),
+                          ),
+                        )),
+                  ],
+                  onChanged: (val) {
+                    MonsiFeedback.tap();
+                    setState(() => _reportStudentId = val);
+                    _reloadReport();
+                  },
+                ),
+              ],
               if (rep != null && rep.rows.isNotEmpty) ...[
                 SizedBox(height: 12),
                 Row(

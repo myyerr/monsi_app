@@ -262,8 +262,19 @@ class ApiService {
     return list.map((e) => NotificationItem.fromJson(e as Map<String, dynamic>)).toList();
   }
 
-  Future<ReportResponseModel> fetchReport({String preset = 'month'}) async {
-    final res = await http.get(_uri('/dosen/reports?preset=$preset'), headers: _headers()).timeout(Duration(seconds: 12));
+  Future<ReportResponseModel> fetchReport({
+    String preset = 'month',
+    String? from,
+    String? to,
+    int? studentId,
+  }) async {
+    final params = <String>['preset=$preset'];
+    if (from != null && from.isNotEmpty) params.add('from=$from');
+    if (to != null && to.isNotEmpty) params.add('to=$to');
+    if (studentId != null) params.add('student_id=$studentId');
+    final res = await http
+        .get(_uri('/dosen/reports?${params.join('&')}'), headers: _headers())
+        .timeout(Duration(seconds: 12));
     final data = await _decodeResponse(res);
     return ReportResponseModel.fromJson(data);
   }
