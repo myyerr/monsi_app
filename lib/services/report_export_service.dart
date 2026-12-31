@@ -50,7 +50,7 @@ class ReportExportService {
               fontWeight: pw.FontWeight.bold,
               color: PdfColors.white,
             ),
-            headerDecoration: pw.BoxDecoration(color: PdfColor.fromInt(0xFF2A2B22)),
+            headerDecoration: pw.BoxDecoration(color: PdfColor.fromInt(0xFF171F4D)),
             cellStyle: pw.TextStyle(fontSize: 9),
             cellPadding: pw.EdgeInsets.symmetric(horizontal: 6, vertical: 5),
             headers: [

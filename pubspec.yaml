@@ -1,7 +1,7 @@
 name: monsi_dosen
 description: Aplikasi Android Monitoring Skripsi Lab untuk Dosen Pembimbing (MonSI).
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.0.1+2
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -29,7 +29,7 @@ flutter_launcher_icons:
   android: true
   ios: false
   image_path: "assets/monsi_logo.png"
-  adaptive_icon_background: "#2A2B22"
+  adaptive_icon_background: "#171F4D"
   adaptive_icon_foreground: "assets/monsi_logo.png"
 
 flutter:
@@ -37,4 +37,5 @@ flutter:
   assets:
     - assets/monsi_logo.png
     - assets/monsi_logo_light.png
+    - assets/prodi_if_logo.png
     - shorebird.yaml

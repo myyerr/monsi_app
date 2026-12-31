@@ -800,7 +800,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                 bg = MonsiColors.teal;
                 fg = Colors.white;
               } else if (cell.level == 2) {
-                bg = Color(0xFF8AA323);
+                bg = Color(0xFF2B8CD6);
                 fg = Colors.white;
               } else if (cell.level == 1) {
                 bg = MonsiColors.primary;

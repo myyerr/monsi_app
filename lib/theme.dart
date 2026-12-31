@@ -1,22 +1,22 @@
 import 'package:flutter/material.dart';
 
 class MonsiColors {
-  static const canvas = Color(0xFFECEEF0);
+  static const canvas = Color(0xFFEDF2F7);
   static const surface = Color(0xFFFFFFFF);
-  static const recessed = Color(0xFFDCE8AD);
-  static const focal = Color(0xFF2A2B22);
-  static const focalEnd = Color(0xFF23241C);
-  static const primary = Color(0xFFD4ED57);
-  static const mint = Color(0xFFD4ED57);
+  static const recessed = Color(0xFFDCEBFA);
+  static const focal = Color(0xFF171F4D);
+  static const focalEnd = Color(0xFF11173C);
+  static const primary = Color(0xFF38BDF8);
+  static const mint = Color(0xFF38BDF8);
   static const focalMuted = Color(0xFFD1D5DB);
 
   static const ink = Color(0xFF111827);
   static const muted = Color(0xFF4B5563);
-  static const border = Color(0xFF2A2B22);
-  static const borderSoft = Color(0xFFC9CFC6);
+  static const border = Color(0xFF171F4D);
+  static const borderSoft = Color(0xFFC7D3E3);
 
-  static const teal = Color(0xFF5A6A18);
-  static const tealSoft = Color(0xFFDCE8AD);
+  static const teal = Color(0xFF156CB0);
+  static const tealSoft = Color(0xFFDCEBFA);
   static const amber = Color(0xFFB45309);
   static const amberSoft = Color(0xFFFEF3C7);
   static const crimson = Color(0xFFBE123C);
@@ -106,7 +106,7 @@ class SheetBox extends StatelessWidget {
         border: Border.all(color: MonsiColors.border, width: 1.5),
         boxShadow: [
           BoxShadow(
-            color: Color(0x242A2B22),
+            color: Color(0x24171F4D),
             blurRadius: 0,
             offset: Offset(0, 4),
           ),
@@ -141,7 +141,7 @@ class FocalBox extends StatelessWidget {
         border: Border.all(color: MonsiColors.border, width: 1.5),
         boxShadow: [
           BoxShadow(
-            color: Color(0x382A2B22),
+            color: Color(0x38171F4D),
             blurRadius: 0,
             offset: Offset(0, 5),
           ),

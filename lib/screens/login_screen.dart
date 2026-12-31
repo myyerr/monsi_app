@@ -94,11 +94,18 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          Image.asset(
-                            'assets/monsi_logo_light.png',
-                            width: 64,
-                            height: 64,
-                            fit: BoxFit.contain,
+                          Container(
+                            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Image.asset(
+                              'assets/prodi_if_logo.png',
+                              width: 112,
+                              height: 98,
+                              fit: BoxFit.contain,
+                            ),
                           ),
                           SizedBox(height: 14),
                           Text(
@@ -113,7 +120,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                           SizedBox(height: 4),
                           Text(
-                            'Pantauan Kehadiran & Progres Skripsi Lab',
+                            'Teknik Informatika • Universitas Trunojoyo Madura',
                             textAlign: TextAlign.center,
                             style: TextStyle(fontSize: 12, color: MonsiColors.focalMuted),
                           ),
