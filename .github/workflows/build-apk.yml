@@ -228,13 +228,19 @@ jobs:
 
       - name: Publish latest direct APK release
         if: steps.shorebird_step.outputs.did_release == 'true'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: latest
-          name: MonSI Dosen Android (Latest)
-          body: |
-            Unduh file `monsi-dosen.apk` langsung dari HP Android dan instal (1x saja).
-            Versi base `${{ steps.meta.outputs.app_version }}` sudah dilengkapi auto-update Shorebird OTA.
-            Diperbarui dari commit `${{ github.sha }}`.
-          files: monsi-dosen.apk
-          make_latest: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES=$(printf 'Unduh file `monsi-dosen.apk` langsung dari HP Android dan instal (1x saja).\nVersi base `%s` sudah dilengkapi auto-update Shorebird OTA.\nDiperbarui dari commit `%s`.\n' "${{ steps.meta.outputs.app_version }}" "${{ github.sha }}")
+          if gh release view latest >/dev/null 2>&1; then
+            gh release edit latest \
+              --title "MonSI Dosen Android (Latest)" \
+              --notes "${NOTES}" \
+              --latest
+          else
+            gh release create latest \
+              --title "MonSI Dosen Android (Latest)" \
+              --notes "${NOTES}" \
+              --latest
+          fi
+          gh release upload latest monsi-dosen.apk --clobber
