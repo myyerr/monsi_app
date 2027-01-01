@@ -203,6 +203,8 @@ class ApiService {
     String stageLabel,
     String academicStatus,
     String academicStatusLabel,
+    String? todayLeaveLabel,
+    String? todayLeaveReason,
     double progressActual,
     List<ThesisStageItem> stages,
   })> fetchStudentHistory(int studentId, {String range = 'month', String? dnsDate}) async {
@@ -226,6 +228,8 @@ class ApiService {
       stageLabel: (studentMap['stage_label'] ?? '').toString(),
       academicStatus: (studentMap['academic_status'] ?? 'aktif').toString(),
       academicStatusLabel: (studentMap['academic_status_label'] ?? 'Aktif').toString(),
+      todayLeaveLabel: studentMap['today_leave_label']?.toString(),
+      todayLeaveReason: studentMap['today_leave_reason']?.toString(),
       progressActual: (studentMap['progress_actual'] as num?)?.toDouble() ?? 0,
       stages: stagesRaw.map((e) => ThesisStageItem.fromJson(e as Map<String, dynamic>)).toList(),
     );

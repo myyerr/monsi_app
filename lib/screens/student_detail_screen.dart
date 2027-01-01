@@ -36,6 +36,8 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
   String _currentStageLabel = '';
   String _academicStatus = 'aktif';
   String _academicStatusLabel = 'Aktif';
+  String? _todayLeaveLabel;
+  String? _todayLeaveReason;
   double _progressActual = 0;
   List<ThesisStageItem> _stages = [];
   final ScrollController _dnsScrollCtrl = ScrollController();
@@ -51,6 +53,8 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
     _currentStageLabel = widget.student.stageLabel;
     _academicStatus = widget.student.academicStatus;
     _academicStatusLabel = widget.student.academicStatusLabel;
+    _todayLeaveLabel = widget.student.todayLeaveLabel;
+    _todayLeaveReason = widget.student.todayLeaveReason;
     _load();
   }
 
@@ -81,6 +85,8 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
         if (res.stageLabel.isNotEmpty) _currentStageLabel = res.stageLabel;
         _academicStatus = res.academicStatus;
         _academicStatusLabel = res.academicStatusLabel;
+        _todayLeaveLabel = res.todayLeaveLabel;
+        _todayLeaveReason = res.todayLeaveReason;
         _progressActual = res.progressActual;
         _stages = res.stages;
       });
@@ -443,11 +449,29 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                 'Target & Progres Hari Ini',
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: MonsiColors.ink),
               ),
-              mins > 0
-                  ? StatusPill.teal('${formatMinutes(mins)} • Fokus $focus%')
-                  : StatusPill.slate('Belum hadir'),
+              (_todayLeaveLabel != null && _todayLeaveLabel!.isNotEmpty)
+                  ? StatusPill.amber(_todayLeaveLabel!)
+                  : (mins > 0
+                      ? StatusPill.teal('${formatMinutes(mins)} • Fokus $focus%')
+                      : StatusPill.slate('Belum hadir')),
             ],
           ),
+          if (_todayLeaveLabel != null && _todayLeaveLabel!.isNotEmpty) ...[
+            SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: MonsiColors.amberSoft,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: MonsiColors.primary.withValues(alpha: 0.45)),
+              ),
+              child: Text(
+                'Bebas wajib lab hari ini${(_todayLeaveReason != null && _todayLeaveReason!.isNotEmpty) ? ': $_todayLeaveReason' : ''}',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: MonsiColors.amber),
+              ),
+            ),
+          ],
           SizedBox(height: 10),
           Container(
             width: double.infinity,

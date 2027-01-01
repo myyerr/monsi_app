@@ -7,6 +7,7 @@ import 'screens/home_shell.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await MonsiThemeController.init();
   final api = ApiService();
   await api.init();
   await NotificationService.instance.init();
@@ -44,18 +45,23 @@ class _MonsiDosenAppState extends State<MonsiDosenApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'MonSI Dosen',
-      debugShowCheckedModeBanner: false,
-      theme: buildMonsiTheme(),
-      home: AnimatedSwitcher(
-        duration: Duration(milliseconds: 280),
-        switchInCurve: Curves.easeOutCubic,
-        switchOutCurve: Curves.easeInCubic,
-        child: _loggedIn
-            ? HomeShell(key: ValueKey('home'), api: widget.api, onLogout: _onLogout)
-            : LoginScreen(key: ValueKey('login'), api: widget.api, onLoginSuccess: _onLoginSuccess),
-      ),
+    return ValueListenableBuilder<bool>(
+      valueListenable: MonsiThemeController.notifier,
+      builder: (context, _, __) {
+        return MaterialApp(
+          title: 'MonSI Dosen',
+          debugShowCheckedModeBanner: false,
+          theme: buildMonsiTheme(),
+          home: AnimatedSwitcher(
+            duration: Duration(milliseconds: 280),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            child: _loggedIn
+                ? HomeShell(key: ValueKey('home'), api: widget.api, onLogout: _onLogout)
+                : LoginScreen(key: ValueKey('login'), api: widget.api, onLoginSuccess: _onLoginSuccess),
+          ),
+        );
+      },
     );
   }
 }

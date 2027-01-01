@@ -247,6 +247,9 @@ class StudentItem {
   final int targetMinutes;
   final int focusScore;
   final String status;
+  final String? todayLeaveType;
+  final String? todayLeaveLabel;
+  final String? todayLeaveReason;
   final String? dailyGoal;
   final bool hasLogbook;
 
@@ -265,11 +268,15 @@ class StudentItem {
     required this.targetMinutes,
     required this.focusScore,
     required this.status,
+    this.todayLeaveType,
+    this.todayLeaveLabel,
+    this.todayLeaveReason,
     this.dailyGoal,
     required this.hasLogbook,
   });
 
   bool get isCuti => academicStatus == 'cuti';
+  bool get hasTodayLeave => todayLeaveLabel != null && todayLeaveLabel!.isNotEmpty;
 
   factory StudentItem.fromJson(Map<String, dynamic> json) {
     return StudentItem(
@@ -287,6 +294,9 @@ class StudentItem {
       targetMinutes: (json['target_minutes'] as num?)?.toInt() ?? 360,
       focusScore: (json['focus_score'] as num?)?.toInt() ?? 100,
       status: (json['status'] ?? 'tidak_hadir').toString(),
+      todayLeaveType: json['today_leave_type']?.toString(),
+      todayLeaveLabel: json['today_leave_label']?.toString(),
+      todayLeaveReason: json['today_leave_reason']?.toString(),
       dailyGoal: json['daily_goal']?.toString(),
       hasLogbook: json['has_logbook'] == true,
     );
@@ -571,6 +581,8 @@ class ReportRowItem {
   final String stageLabel;
   final int presentDays;
   final int fullDays;
+  final int leaveDays;
+  final String leaveDetail;
   final int totalMinutes;
   final double totalHours;
   final int avgFocus;
@@ -586,6 +598,8 @@ class ReportRowItem {
     required this.stageLabel,
     required this.presentDays,
     required this.fullDays,
+    this.leaveDays = 0,
+    this.leaveDetail = '',
     required this.totalMinutes,
     required this.totalHours,
     required this.avgFocus,
@@ -613,6 +627,8 @@ class ReportRowItem {
       stageLabel: (json['stage_label'] ?? '').toString(),
       presentDays: (json['present_days'] as num?)?.toInt() ?? 0,
       fullDays: (json['full_days'] as num?)?.toInt() ?? 0,
+      leaveDays: (json['leave_days'] as num?)?.toInt() ?? 0,
+      leaveDetail: (json['leave_detail'] ?? '').toString(),
       totalMinutes: mins,
       totalHours: hours,
       avgFocus: (json['avg_focus'] as num?)?.toInt() ?? 0,

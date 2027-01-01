@@ -435,27 +435,31 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     return Scaffold(
       appBar: AppBar(
         title: Text(titles[_tab]),
-        bottom: PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Container(height: 1, color: MonsiColors.border),
-        ),
         actions: [
+          IconButton(
+            icon: Icon(MonsiThemeController.isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
+            tooltip: MonsiThemeController.isDark ? 'Mode terang' : 'Mode gelap',
+            onPressed: () {
+              MonsiFeedback.tap();
+              MonsiThemeController.toggle();
+            },
+          ),
           IconButton(
             icon: Icon(Icons.refresh),
             tooltip: 'Muat ulang',
             onPressed: _loadAll,
           ),
           Padding(
-            padding: EdgeInsets.only(right: 10),
+            padding: EdgeInsets.only(right: 12),
             child: InkWell(
               onTap: _openProfile,
               borderRadius: BorderRadius.circular(999),
               child: CircleAvatar(
-                radius: 16,
-                backgroundColor: MonsiColors.teal,
+                radius: 17,
+                backgroundColor: MonsiColors.primary,
                 child: Text(
                   _initials(widget.api.userName),
-                  style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+                  style: TextStyle(color: Color(0xFF1E2A3B), fontSize: 11, fontWeight: FontWeight.w800),
                 ),
               ),
             ),
@@ -642,8 +646,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                               width: double.infinity,
                               padding: EdgeInsets.all(8),
                               decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(8),
+                                color: MonsiColors.surface,
+                                borderRadius: BorderRadius.circular(10),
                                 border: Border.all(color: MonsiColors.borderSoft),
                               ),
                               child: Column(
@@ -797,28 +801,28 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               Color bg;
               Color fg;
               if (cell.level >= 3) {
-                bg = MonsiColors.teal;
-                fg = Colors.white;
+                bg = Color(0xFF1E2A3B);
+                fg = Color(0xFFF3EDE2);
               } else if (cell.level == 2) {
-                bg = Color(0xFF2B8CD6);
-                fg = Colors.white;
-              } else if (cell.level == 1) {
                 bg = MonsiColors.primary;
-                fg = MonsiColors.ink;
+                fg = Color(0xFF1E2A3B);
+              } else if (cell.level == 1) {
+                bg = MonsiColors.amberSoft;
+                fg = MonsiColors.amber;
               } else {
-                bg = cell.isWeekend ? MonsiColors.canvas : Colors.white;
+                bg = cell.isWeekend ? MonsiColors.recessed : MonsiColors.surface;
                 fg = MonsiColors.muted;
               }
               return InkWell(
                 onTap: () => _showDaySummary(cell),
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(10),
                 child: Container(
                   decoration: BoxDecoration(
                     color: bg,
-                    borderRadius: BorderRadius.circular(6),
+                    borderRadius: BorderRadius.circular(10),
                     border: Border.all(
-                      color: cell.isToday ? MonsiColors.amber : MonsiColors.border,
-                      width: cell.isToday ? 1.8 : 1,
+                      color: cell.isToday ? MonsiColors.primary : MonsiColors.border,
+                      width: cell.isToday ? 2 : 1,
                     ),
                   ),
                   padding: EdgeInsets.all(3),
@@ -1038,6 +1042,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                     ),
                     if (st.isCuti)
                       StatusPill.amber('Cuti')
+                    else if (st.hasTodayLeave)
+                      StatusPill.amber(st.todayLeaveLabel!)
                     else if (st.isOnline)
                       StatusPill.teal('Online')
                     else
@@ -1053,13 +1059,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(99),
                   child: LinearProgressIndicator(
-                    value: st.isCuti ? 0.0 : ratio,
-                    minHeight: 6,
+                    value: (st.isCuti || st.hasTodayLeave) ? 0.0 : ratio,
+                    minHeight: 7,
                     backgroundColor: MonsiColors.slateSoft,
                     valueColor: AlwaysStoppedAnimation<Color>(
-                      st.isCuti
-                          ? MonsiColors.amber
-                          : (ratio >= 1.0 ? MonsiColors.teal : (ratio > 0 ? MonsiColors.amber : MonsiColors.crimson)),
+                      (st.isCuti || st.hasTodayLeave)
+                          ? MonsiColors.primary
+                          : (ratio >= 1.0 ? MonsiColors.teal : (ratio > 0 ? MonsiColors.primary : MonsiColors.crimson)),
                     ),
                   ),
                 ),
@@ -1070,13 +1076,17 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                     Text(
                       st.isCuti
                           ? 'Sedang cuti akademik'
-                          : (st.todayMinutes > 0
-                              ? 'Hari ini: ${formatMinutes(st.todayMinutes)} (Fokus ${st.focusScore}%)'
-                              : 'Belum hadir hari ini'),
+                          : (st.hasTodayLeave
+                              ? '${st.todayLeaveLabel!} (bebas wajib lab)'
+                              : (st.todayMinutes > 0
+                                  ? 'Hari ini: ${formatMinutes(st.todayMinutes)} (Fokus ${st.focusScore}%)'
+                                  : 'Belum hadir hari ini')),
                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: MonsiColors.ink),
                     ),
                     Text(
-                      st.isCuti ? 'Wi-Fi nonaktif' : (st.hasLogbook ? 'Logbook ada' : 'Belum isi log'),
+                      st.isCuti
+                          ? 'Wi-Fi nonaktif'
+                          : (st.hasTodayLeave ? 'Disetujui' : (st.hasLogbook ? 'Logbook ada' : 'Belum isi log')),
                       style: TextStyle(fontSize: 11, color: MonsiColors.muted),
                     ),
                   ],
@@ -1490,6 +1500,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text('Hadir: ${r.presentDays}h (${r.durationLabel})', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: MonsiColors.ink)),
+                            if (r.leaveDays > 0)
+                              Text('Izin: ${r.leaveDays}h', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: MonsiColors.amber)),
                             Text('Fokus: ${r.hasActivity ? '${r.avgFocus}%' : '-'}', style: TextStyle(fontSize: 12, color: MonsiColors.muted)),
                             Text('Skripsi: ${r.progressActual.toStringAsFixed(0)}%', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: MonsiColors.teal)),
                           ],

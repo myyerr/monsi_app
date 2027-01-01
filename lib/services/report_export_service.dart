@@ -50,7 +50,7 @@ class ReportExportService {
               fontWeight: pw.FontWeight.bold,
               color: PdfColors.white,
             ),
-            headerDecoration: pw.BoxDecoration(color: PdfColor.fromInt(0xFF171F4D)),
+            headerDecoration: pw.BoxDecoration(color: PdfColor.fromInt(0xFF1E2A3B)),
             cellStyle: pw.TextStyle(fontSize: 9),
             cellPadding: pw.EdgeInsets.symmetric(horizontal: 6, vertical: 5),
             headers: [
@@ -60,6 +60,7 @@ class ReportExportService {
               'Tahap',
               'Hadir',
               'Tuntas',
+              'Izin/Sakit',
               'Total Jam',
               'Fokus',
               'Progres',
@@ -73,6 +74,9 @@ class ReportExportService {
                       r.stageLabel,
                       '${r.presentDays} hr',
                       '${r.fullDays} hr',
+                      r.leaveDays > 0
+                          ? (r.leaveDetail.isNotEmpty ? '${r.leaveDays} hr (${r.leaveDetail})' : '${r.leaveDays} hr')
+                          : '-',
                       r.durationLabel,
                       r.hasActivity ? '${r.avgFocus}%' : '-',
                       '${r.progressActual.toStringAsFixed(0)}%',
@@ -102,25 +106,37 @@ class ReportExportService {
     return v;
   }
 
+  static String _formatCsvNim(String nim) {
+    final clean = nim.trim();
+    if (clean.length >= 10 && RegExp(r'^\d+$').hasMatch(clean)) {
+      return '"=""$clean"""';
+    }
+    return _safeCsvCell(clean);
+  }
+
   static Future<void> exportCsv(ReportResponseModel report) async {
     final buf = StringBuffer();
     buf.writeln(
-      'NIM,Nama,Status Akademik,Tahap,Hari Hadir,Hari Tuntas,Total Jam Lab,Rata-rata Fokus (%),Progres Skripsi (%),Target Jadwal (%),Status Jadwal',
+      'NIM,Nama,Status Akademik,Tahap,Hari Hadir,Hari Tuntas,Hari Izin/Sakit,Detail Izin/Sakit,Total Jam Lab,Rata-rata Fokus (%),Progres Skripsi (%),Target Jadwal (%),Status Jadwal',
     );
     for (final r in report.rows) {
       final cols = [
-        r.nim,
-        r.name,
-        r.academicStatus,
-        r.stageLabel,
-        '${r.presentDays}',
-        '${r.fullDays}',
-        '${r.totalHours}',
-        '${r.avgFocus}',
-        '${r.progressActual}',
-        '${r.progressExpected}',
-        r.isBehind ? 'Terlambat' : 'Sesuai jadwal',
-      ].map(_safeCsvCell).join(',');
+        _formatCsvNim(r.nim),
+        ...[
+          r.name,
+          r.academicStatus,
+          r.stageLabel,
+          '${r.presentDays}',
+          '${r.fullDays}',
+          '${r.leaveDays}',
+          r.leaveDetail.isNotEmpty ? r.leaveDetail : '-',
+          '${r.totalHours}',
+          '${r.avgFocus}',
+          '${r.progressActual}',
+          '${r.progressExpected}',
+          r.isBehind ? 'Terlambat' : 'Sesuai jadwal',
+        ].map(_safeCsvCell),
+      ].join(',');
       buf.writeln(cols);
     }
 
